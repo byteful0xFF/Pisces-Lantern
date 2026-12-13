@@ -1,5 +1,31 @@
 # ROOTBEER changelog
 
+## v1.3.3 — preemption inside the flag update (versionCode 34, experimental)
+
+The race was never losing on aim. Both sides of it are three-instruction
+read-modify-writes of `sk_flags`, verified in the Dec 7 kernel image:
+
+```
+sock_get_timestampns  0xffffff8008d429ac   ldr ... orr #0x80     str   (3 insns)
+udp_lib_get_port      0xffffff8008e3312c   ldr ... orr #0x1000000 str   (3 insns)
+```
+
+That is a ~2 ns window. Sweeping a microsecond-jittered syscall at 2 ns
+granularity cannot land inside it, which is why 82,000 attempts produced
+nothing.
+
+- **A lost update needs preemption**, not precision: if the racer is
+  descheduled between its load and its store, the gap becomes a scheduling
+  quantum. `CONFIG_PREEMPT=y` makes that reachable.
+- **`-x <n>` adds spinner threads** on the ioctl and bind CPUs that yield
+  constantly, so CFS rotates the racers instead of letting them finish the
+  sequence uninterrupted. The app launches with `-x 2`.
+- Rate drops as a result. That is the trade: fewer attempts, each with a real
+  chance, instead of many with none.
+
+Still experimental. If it misses, the answer is a different primitive, not more
+tuning.
+
 ## v1.3.2 — short runs, full groom (versionCode 33)
 
 The 1.3.1 run proved the rate fix worked and the race still did not land: 33,792

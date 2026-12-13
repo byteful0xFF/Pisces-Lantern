@@ -39,8 +39,8 @@ android {
         applicationId = "com.rootbeergroup.rootbeer"
         minSdk = 30
         targetSdk = 34
-        versionCode = 33
-        versionName = "1.3.2"
+        versionCode = 34
+        versionName = "1.3.3"
         buildConfigField("String", "OPENROUTER_API_KEY", "\"$openRouterKeyLiteral\"")
         ndk {
             abiFilters += "arm64-v8a"

@@ -1257,7 +1257,7 @@ class RootSession(
         // parks forever holding the fake cred; the -c child runs the su and
         // module layer in the init mount namespace as uid 0.
         val buildArg = if (buildNum != null) "-b $osBuild " else ""
-        val tuning = "-a $MOCHI_ATTEMPTS -n $MOCHI_GROOM -f $MOCHI_FILTER "
+        val tuning = "-a $MOCHI_ATTEMPTS -n $MOCHI_GROOM -f $MOCHI_FILTER -x $MOCHI_SPREAD "
         log("INFO", "Mochi tuning: $tuning")
 
         // -p runs every deterministic check (build gate, optmem_max, the
@@ -2002,6 +2002,11 @@ class RootSession(
         private const val MOCHI_ATTEMPTS = 8_000
         private const val MOCHI_GROOM = 512
         private const val MOCHI_FILTER = 1023
+        // The flag update is a 2-instruction read-modify-write, so a store can
+        // only be lost when the racing thread is preempted between its load and
+        // its store. Pinning alone prevents exactly that; spinner threads on
+        // the ioctl and bind CPUs force the scheduler to rotate them.
+        private const val MOCHI_SPREAD = 2
         private const val EXPLOIT_ATTEMPTS = 2
         private const val DAEMON_PROBE_ATTEMPTS = 3
         private const val WARMUP_ATTEMPTS = 2
