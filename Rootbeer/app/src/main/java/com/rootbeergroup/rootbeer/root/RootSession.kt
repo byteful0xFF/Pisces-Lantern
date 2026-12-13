@@ -1,4 +1,4 @@
-package com.rootbeergroup.rootbeer.root
+﻿package com.rootbeergroup.rootbeer.root
 
 import android.content.Context
 import android.os.Build
@@ -129,13 +129,13 @@ class RootSession(
         val probe = probeRoot()
         if (!probe.rooted) {
             if (probeKugelShell().contains("uid=0")) {
-                log("OK", "Kugel root shell is active for this boot · 127.0.0.1:4444")
+                log("OK", "Kugel root shell is active for this boot Â· 127.0.0.1:4444")
                 _state.update {
                     it.copy(
                         phase = Phase.DONE,
                         rooted = true,
                         progress = "Root active (Kugel)",
-                        detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+                        detail = "uid 0 Â· Kugel Â· root shell 127.0.0.1:4444",
                         error = null,
                     )
                 }
@@ -143,25 +143,25 @@ class RootSession(
             return
         }
         if (probe.viaDaemon) {
-            log("OK", "Root is already active for this boot · uid-0 daemon · ${probe.mode}")
+            log("OK", "Root is already active for this boot Â· uid-0 daemon Â· ${probe.mode}")
             _state.update {
                 it.copy(
                     phase = Phase.DONE,
                     rooted = true,
                     progress = "Root active (daemon)",
-                    detail = "uid 0 · Rootbeer daemon (Magisk unavailable)",
+                    detail = "uid 0 Â· Rootbeer daemon (Magisk unavailable)",
                     error = null,
                 )
             }
             return
         }
-        log("OK", "Root is already active for this boot · magiskd ${probe.magiskd.ifBlank { "?" }} · ${probe.mode}")
+        log("OK", "Root is already active for this boot Â· magiskd ${probe.magiskd.ifBlank { "?" }} Â· ${probe.mode}")
         _state.update {
             it.copy(
                 phase = Phase.DONE,
                 rooted = true,
                 progress = "Root active",
-                detail = "uid 0 · magiskd ${probe.magiskd.ifBlank { "?" }} · ${probe.mode}",
+                detail = "uid 0 Â· magiskd ${probe.magiskd.ifBlank { "?" }} Â· ${probe.mode}",
                 error = null,
             )
         }
@@ -216,7 +216,7 @@ class RootSession(
         }
         return when {
             lower.contains("inaccessible or not found") ->
-                "Magisk is not running on this boot — root with Magisk first"
+                "Magisk is not running on this boot â€” root with Magisk first"
             lower.contains("root is required") ->
                 "Magisk refused the request; the root session may have ended"
             lower.contains("permission denied") ->
@@ -228,7 +228,7 @@ class RootSession(
             failed && lower.contains("usage: magisk") ->
                 "Magisk did not accept the policy command"
             failed ->
-                "Magisk is not running on this boot — root with Magisk first"
+                "Magisk is not running on this boot â€” root with Magisk first"
             else -> null
         }
     }
@@ -397,7 +397,7 @@ class RootSession(
                 _state.update {
                     it.copy(
                         progress = "Waiting for ADB after the soft reboot " +
-                            "(${attempt * (AFTER_REBOOT_DELAY_MS / 1000L).toInt()}s)…"
+                            "(${attempt * (AFTER_REBOOT_DELAY_MS / 1000L).toInt()}s)â€¦"
                     )
                 }
             }
@@ -410,35 +410,35 @@ class RootSession(
         _state.value = UiState(phase = Phase.ROOTING)
         try {
             val s = settings.state.value
-            log("INFO", "Rootbeer engine ${appVersion()} — CVE-2026-98260")
-            log("INFO", "Target: ${Build.MODEL} (${Build.DEVICE}) · API ${Build.VERSION.SDK_INT}")
+            log("INFO", "Rootbeer engine ${appVersion()} â€” CVE-2026-98260")
+            log("INFO", "Target: ${Build.MODEL} (${Build.DEVICE}) Â· API ${Build.VERSION.SDK_INT}")
 
             var adbState = adb.state.value
             if (adbState !is AdbState.Connected) {
-                log("EXEC", "Connecting wireless ADB…")
+                log("EXEC", "Connecting wireless ADBâ€¦")
                 adbState = adb.connect()
                 if (adbState !is AdbState.Connected) {
                     throw RootFailure(connectHint(adbState))
                 }
             }
             val connected = adbState as AdbState.Connected
-            log("OK", "ADB connected · ${connected.via} · shell uid ${connected.shellUid}")
+            log("OK", "ADB connected Â· ${connected.via} Â· shell uid ${connected.shellUid}")
 
             val shellId = adb.shell("id").output.trim()
             if (!shellId.contains("uid=2000")) {
                 throw RootFailure("ADB shell is not the shell user. Got: $shellId")
             }
 
-            _state.update { it.copy(progress = "Checking root state…") }
+            _state.update { it.copy(progress = "Checking root stateâ€¦") }
             val preProbe = probeRoot()
             val kugelAlive = probeKugelShell().contains("uid=0")
             val alreadyRooted = preProbe.rooted || kugelAlive
 
             if (alreadyRooted) {
                 if (kugelAlive && !preProbe.rooted) {
-                    log("OK", "Kugel root shell is already active for this boot — skipping the exploit")
+                    log("OK", "Kugel root shell is already active for this boot â€” skipping the exploit")
                 } else {
-                    log("OK", "Root is already active for this boot — skipping the exploit")
+                    log("OK", "Root is already active for this boot â€” skipping the exploit")
                 }
                 if (!kugelAlive || preProbe.rooted) ensureSupervisor()
             } else {
@@ -455,7 +455,7 @@ class RootSession(
                                 "(${requested.codename}), but this headset reports " +
                                 "'$deviceCodename'. Choose " +
                                 "${if (deviceCodename == "panther") "Lantern-3s" else "Lantern-3"} " +
-                                "or Auto in Root → Supported root settings."
+                                "or Auto in Root â†’ Supported root settings."
                         )
                     }
                     requested
@@ -482,13 +482,13 @@ class RootSession(
                             "No root payload for device '$deviceCodename'. Supported: " +
                                 "Quest 3 (eureka), Quest 3S (panther) and Quest 2 (hollywood). " +
                                 "If this headset's codename is unreadable, pick a payload " +
-                                "manually in Root → Supported root settings."
+                                "manually in Root â†’ Supported root settings."
                         )
                     }
                 }
                 log(
                     "INFO",
-                    "Payload: ${target.label} · ${target.device} (${target.codename}) · " +
+                    "Payload: ${target.label} Â· ${target.device} (${target.codename}) Â· " +
                         if (requested == RootPayload.AUTO) "auto" else "selected"
                 )
                 if (target.isQuest2) {
@@ -509,11 +509,11 @@ class RootSession(
                         },
                         when {
                             target.isMochi ->
-                                "Quest 2 · CVE-2026-98276 UDP race · uid-0 shell 127.0.0.1:4444"
+                                "Quest 2 Â· CVE-2026-98276 UDP race Â· uid-0 shell 127.0.0.1:4444"
                             target.isKugel ->
-                                "Quest 2 · KGSL drawobj UAF · uid-0 shell 127.0.0.1:4444"
+                                "Quest 2 Â· KGSL drawobj UAF Â· uid-0 shell 127.0.0.1:4444"
                             else ->
-                                "Quest 2 · CVE-2026-43284 DirtyFrag · adbd cred-patched"
+                                "Quest 2 Â· CVE-2026-43284 DirtyFrag Â· adbd cred-patched"
                         },
                         ok = true,
                     )
@@ -522,7 +522,7 @@ class RootSession(
                 runLanternFlow(target)
             }
 
-            _state.update { it.copy(progress = "Verifying root and su…") }
+            _state.update { it.copy(progress = "Verifying root and suâ€¦") }
             val probe = probeRoot()
             val result = runCatching {
                 adb.shell("cat /data/local/tmp/rootbeer_result 2>/dev/null").output.trim()
@@ -586,22 +586,22 @@ class RootSession(
                     "Magisk is unavailable on this device; root commands run through the " +
                         "Rootbeer uid-0 daemon (/data/local/tmp/rb_su)."
                 )
-                log("OK", "uid-0 daemon answered · SELinux ${probe.mode}")
+                log("OK", "uid-0 daemon answered Â· SELinux ${probe.mode}")
                 _state.update {
                     it.copy(
                         rooted = true,
                         progress = "Root active (daemon)",
-                        detail = "uid 0 · Rootbeer daemon (Magisk unavailable)",
+                        detail = "uid 0 Â· Rootbeer daemon (Magisk unavailable)",
                     )
                 }
             } else {
-                log("OK", "su ready · magiskd ${probe.magiskd.ifBlank { "?" }} · SELinux ${probe.mode}")
+                log("OK", "su ready Â· magiskd ${probe.magiskd.ifBlank { "?" }} Â· SELinux ${probe.mode}")
                 if (probe.suUid == "0") log("INFO", "su -c id -u -> 0")
                 if (probe.suPath.isNotBlank()) log("INFO", probe.suPath)
                 _state.update {
                     it.copy(
                         rooted = true,
-                        detail = "uid 0 · magiskd ${probe.magiskd.ifBlank { "?" }} · ${probe.mode}",
+                        detail = "uid 0 Â· magiskd ${probe.magiskd.ifBlank { "?" }} Â· ${probe.mode}",
                     )
                 }
 
@@ -635,7 +635,7 @@ class RootSession(
                                 "root may not survive the zygote reload"
                         )
                     }
-                    _state.update { it.copy(progress = "Soft rebooting (zygote)…") }
+                    _state.update { it.copy(progress = "Soft rebooting (zygote)â€¦") }
                     if (magiskPkg != null) {
                         log("EXEC", "Arming the Magisk launcher for after the reload")
                         runCatching {
@@ -645,7 +645,7 @@ class RootSession(
                             )
                         }
                     }
-                    log("WARN", "Soft reboot: restarting zygote — the headset UI will reload")
+                    log("WARN", "Soft reboot: restarting zygote â€” the headset UI will reload")
                     delay(2000)
                     val restart = runCatching {
                         adb.shell(
@@ -672,7 +672,7 @@ class RootSession(
             }
 
             val finalProbe = if (softRebooted) {
-                log("INFO", "Waiting for ADB and root after the soft reboot…")
+                log("INFO", "Waiting for ADB and root after the soft rebootâ€¦")
                 val after = waitForRootAfterReboot()
                 if (!after.rooted) {
                     throw RootFailure(
@@ -692,15 +692,15 @@ class RootSession(
                     _state.update {
                         it.copy(
                             rooted = true,
-                            detail = "uid 0 · Rootbeer daemon (after soft reboot)",
+                            detail = "uid 0 Â· Rootbeer daemon (after soft reboot)",
                         )
                     }
                 } else {
-                    log("OK", "Root active after soft reboot · magiskd ${after.magiskd.ifBlank { "?" }}")
+                    log("OK", "Root active after soft reboot Â· magiskd ${after.magiskd.ifBlank { "?" }}")
                     _state.update {
                         it.copy(
                             rooted = true,
-                            detail = "uid 0 · magiskd ${after.magiskd.ifBlank { "?" }} · ${after.mode}",
+                            detail = "uid 0 Â· magiskd ${after.magiskd.ifBlank { "?" }} Â· ${after.mode}",
                         )
                     }
                 }
@@ -769,9 +769,9 @@ class RootSession(
             log(
                 "INFO",
                 "Android is still starting (${uptime.toInt()}s uptime); " +
-                    "waiting ${wait}s before the exploit…"
+                    "waiting ${wait}s before the exploitâ€¦"
             )
-            _state.update { it.copy(progress = "Waiting for Android to settle…") }
+            _state.update { it.copy(progress = "Waiting for Android to settleâ€¦") }
             delay(wait * 1_000L)
         }
         throw RootFailure(
@@ -796,7 +796,7 @@ class RootSession(
         val osBuild = runCatching {
             adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
         }.getOrDefault("")
-        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} Â· OS build: ${osBuild.ifBlank { "?" }}")
         if (osBuild in PATCHED_OS_BUILDS) {
             throw RootFailure(
                 "Unsupported patched firmware on ${target.device} (OS build $osBuild, " +
@@ -809,10 +809,10 @@ class RootSession(
                 "Kernel not supported on ${target.device} (${target.codename}): detected " +
                     "'$kernelRelease' (OS build ${osBuild.ifBlank { "?" }}). Supported kernels: " +
                     "${SUPPORTED_KERNELS.joinToString(" or ")}. Stopped safely to avoid a crash " +
-                    "or reboot — check the Compatibility card above for guidance."
+                    "or reboot â€” check the Compatibility card above for guidance."
             )
         }
-        _state.update { it.copy(progress = "Staging ${target.label}…") }
+        _state.update { it.copy(progress = "Staging ${target.label}â€¦") }
         val payload = stagePayload()
         val chosen = payload.firstOrNull { it.name == target.asset }
             ?: throw RootFailure(
@@ -870,7 +870,7 @@ class RootSession(
             )
         }
 
-        _state.update { it.copy(progress = "Running the exploit…") }
+        _state.update { it.copy(progress = "Running the exploitâ€¦") }
         if (settings.state.value.waitForBootSettle) {
             waitForSystemSettled()
         } else {
@@ -893,7 +893,7 @@ class RootSession(
         val osBuild = runCatching {
             adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
         }.getOrDefault("")
-        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} Â· OS build: ${osBuild.ifBlank { "?" }}")
         if (kernelRelease.isNotBlank() && !kernelRelease.startsWith("4.19.")) {
             throw RootFailure(
                 "Kernel not supported on Quest 2 (hollywood): detected '$kernelRelease' " +
@@ -902,7 +902,7 @@ class RootSession(
             )
         }
 
-        _state.update { it.copy(progress = "Staging FuguQuest…") }
+        _state.update { it.copy(progress = "Staging FuguQuestâ€¦") }
         val payload = stagePayload()
         val required = listOf("fuguquest", "dfpoison", "e2e.dex")
         required.forEach { name ->
@@ -988,7 +988,7 @@ class RootSession(
 
         // A cred-patched adbd only takes effect for NEW shells, so the probe
         // below opens a fresh transport and asks the (now root) shell for its uid.
-        _state.update { it.copy(progress = "Verifying root…") }
+        _state.update { it.copy(progress = "Verifying rootâ€¦") }
         runCatching { adb.connect(force = true) }
         val verify = runCatching {
             adb.shell("id 2>/dev/null").output.trim()
@@ -1011,7 +1011,7 @@ class RootSession(
             it.copy(
                 rooted = true,
                 progress = "Root active",
-                detail = "uid 0 · FuguQuest (DirtyFrag) · adbd cred-patched",
+                detail = "uid 0 Â· FuguQuest (DirtyFrag) Â· adbd cred-patched",
             )
         }
     }
@@ -1030,7 +1030,7 @@ class RootSession(
         val osBuild = runCatching {
             adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
         }.getOrDefault("")
-        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} Â· OS build: ${osBuild.ifBlank { "?" }}")
         if (kernelRelease.isNotBlank() && !kernelRelease.startsWith("4.19.")) {
             throw RootFailure(
                 "Kernel not supported on Quest 2 (hollywood): detected '$kernelRelease' " +
@@ -1061,13 +1061,13 @@ class RootSession(
                 it.copy(
                     rooted = true,
                     progress = "Root active",
-                    detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+                    detail = "uid 0 Â· Kugel Â· root shell 127.0.0.1:4444",
                 )
             }
             return
         }
 
-        _state.update { it.copy(progress = "Staging Kugel…") }
+        _state.update { it.copy(progress = "Staging Kugelâ€¦") }
         val payload = stagePayload()
         val kugel = payload.firstOrNull { it.name == "kugel_q2" }
             ?: throw RootFailure(
@@ -1134,7 +1134,7 @@ class RootSession(
 
         // The 4444 server is the only stable root surface: kugel does not patch
         // adbd. Connect over loopback and ask it for id.
-        _state.update { it.copy(progress = "Verifying root…") }
+        _state.update { it.copy(progress = "Verifying rootâ€¦") }
         var verify = ""
         for (attempt in 1..3) {
             verify = runCatching {
@@ -1160,7 +1160,7 @@ class RootSession(
             it.copy(
                 rooted = true,
                 progress = "Root active",
-                detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+                detail = "uid 0 Â· Kugel Â· root shell 127.0.0.1:4444",
             )
         }
     }
@@ -1174,14 +1174,14 @@ class RootSession(
      * and runs the Mochi su/module layer in the init mount namespace.
      */
     private suspend fun runMochiQuest2() {
-        log("EXEC", "Mochi! Quest 2 root race starting…")
+        log("EXEC", "Mochi! Quest 2 root race startingâ€¦")
         val kernelRelease = runCatching {
             adb.shell("uname -r 2>/dev/null").output.trim()
         }.getOrDefault("")
         val osBuild = runCatching {
             adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
         }.getOrDefault("")
-        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} Â· OS build: ${osBuild.ifBlank { "?" }}")
         if (!kernelRelease.contains(MOCHI_Q2_KERNEL)) {
             throw RootFailure(
                 "Kernel not supported on Quest 2 (hollywood): detected " +
@@ -1207,7 +1207,7 @@ class RootSession(
                 it.copy(
                     rooted = true,
                     progress = "Root active",
-                    detail = "uid 0 · Mochi · root shell 127.0.0.1:4444",
+                    detail = "uid 0 Â· Mochi Â· root shell 127.0.0.1:4444",
                 )
             }
             return
@@ -1228,7 +1228,7 @@ class RootSession(
             )
         }
 
-        _state.update { it.copy(progress = "Staging Mochi…") }
+        _state.update { it.copy(progress = "Staging Mochiâ€¦") }
         val payload = stagePayload()
         val sealedExploit = payload.firstOrNull { it.name == MochiSeal.ASSET_EXPLOIT }
             ?: throw RootFailure(
@@ -1369,7 +1369,7 @@ class RootSession(
             log("WARN", "Mochi did not report its root shell inside the watch window")
         }
 
-        _state.update { it.copy(progress = "Verifying root…") }
+        _state.update { it.copy(progress = "Verifying rootâ€¦") }
         var verify = ""
         for (attempt in 1..3) {
             verify = runCatching {
@@ -1423,8 +1423,8 @@ class RootSession(
             it.copy(
                 rooted = true,
                 progress = "Root active",
-                detail = "uid 0 · Mochi · root shell 127.0.0.1:4444" +
-                    if (suOk) " · su active" else "",
+                detail = "uid 0 Â· Mochi Â· root shell 127.0.0.1:4444" +
+                    if (suOk) " Â· su active" else "",
             )
         }
     }
@@ -1469,7 +1469,7 @@ class RootSession(
                 )
             }
             attempt++
-            log("WARN", "Exploit exited before planting; retrying ($attempt/$maxAttempts)…")
+            log("WARN", "Exploit exited before planting; retrying ($attempt/$maxAttempts)â€¦")
             waitForTimerExit()
             delay(5_000)
         }
@@ -1485,7 +1485,7 @@ class RootSession(
         val warmupLog = "/data/local/tmp/rootbeer_warmup.log"
         var lastText = ""
         for (attempt in 1..WARMUP_ATTEMPTS) {
-            log("INFO", "Warming up tracefs ($attempt/$WARMUP_ATTEMPTS)…")
+            log("INFO", "Warming up tracefs ($attempt/$WARMUP_ATTEMPTS)â€¦")
             runCatching {
                 adb.shell(
                     "rm -f $warmupLog; " +
@@ -1747,7 +1747,7 @@ class RootSession(
                 if (text.isBlank() && early.isBlank()) {
                     throw RootFailure(
                         "The exploit process did not start. Wireless ADB may have dropped the " +
-                            "detached process — reconnect and tap Retry."
+                            "detached process â€” reconnect and tap Retry."
                     )
                 }
                 if (early.isNotBlank()) {
@@ -1793,7 +1793,7 @@ class RootSession(
                 else "${(now - lastExploitAt) / 1000}s ago"
                 log(
                     "INFO",
-                    "Still working · ${waited}s elapsed · last timer output $lastOutput"
+                    "Still working Â· ${waited}s elapsed Â· last timer output $lastOutput"
                 )
             }
             if (!currentCoroutineContext().isActive) return null
@@ -1823,7 +1823,7 @@ class RootSession(
         val current = runCatching { stampFile.readText() }.getOrNull()
 
         if (current != stamp) {
-            log("INFO", "Extracting ${names.size} payload files from the APK…")
+            log("INFO", "Extracting ${names.size} payload files from the APKâ€¦")
             for (name in names) {
                 val out = File(dir, "$name.tmp")
                 if (name == "targets") {
@@ -1874,7 +1874,7 @@ class RootSession(
 
     private suspend fun stageMagiskLauncher(pkg: String?, delaySeconds: Int) {
         if (pkg == null) {
-            log("WARN", "No Magisk package found — skipping the post-root launcher")
+            log("WARN", "No Magisk package found â€” skipping the post-root launcher")
             return
         }
         val component = adb.shell(
@@ -1917,8 +1917,8 @@ class RootSession(
 
     private fun connectHint(state: AdbState): String = when (state) {
         AdbState.NeedsPairing ->
-            "Pair this app with Wireless debugging first: open Settings → Developer → Wireless " +
-                "debugging → Pair device with pairing code, then enter the code in Rootbeer."
+            "Pair this app with Wireless debugging first: open Settings â†’ Developer â†’ Wireless " +
+                "debugging â†’ Pair device with pairing code, then enter the code in Rootbeer."
         AdbState.Unauthorized ->
             "adbd rejected this app's key. Pair again, or accept the debugging prompt in the headset."
         AdbState.Connecting -> "Still connecting to wireless ADB."
@@ -2013,20 +2013,20 @@ class RootSession(
         // runs, so the budget is deliberately short and the groom is kept at
         // full size: per-attempt quality matters more than attempt count, and a
         // reboot between runs is cheaper than a long degraded sweep.
-        private const val MOCHI_WINDOW_MS = 12 * 60_000L
+        private const val MOCHI_WINDOW_MS = 25 * 60_000L
         private const val MOCHI_IDLE_MS = 2 * 60_000L
         // Groom 512 is the slab-shaping pool, not just setup cost: shrinking it
         // to 256 cut setup time but also the chance that the freed socket is
         // reclaimed into the forged control buffer. The park filter is the
         // cheap half to trim, so only that is reduced from the default.
-        private const val MOCHI_ATTEMPTS = 8_000
+        private const val MOCHI_ATTEMPTS = 40_000
         private const val MOCHI_GROOM = 512
         private const val MOCHI_FILTER = 1023
         // The flag update is a 2-instruction read-modify-write, so a store can
         // only be lost when the racing thread is preempted between its load and
         // its store. Pinning alone prevents exactly that; spinner threads on
         // the ioctl and bind CPUs force the scheduler to rotate them.
-        private const val MOCHI_SPREAD = 2
+        private const val MOCHI_SPREAD = 0
         private const val EXPLOIT_ATTEMPTS = 2
         private const val DAEMON_PROBE_ATTEMPTS = 3
         private const val WARMUP_ATTEMPTS = 2
@@ -2073,3 +2073,4 @@ class RootSession(
         )
     }
 }
+
