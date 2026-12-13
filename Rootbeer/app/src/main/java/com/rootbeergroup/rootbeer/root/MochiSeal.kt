@@ -1,4 +1,4 @@
-package com.rootbeergroup.rootbeer.root
+﻿package com.rootbeergroup.rootbeer.root
 
 import java.io.File
 import java.io.IOException
@@ -21,8 +21,8 @@ object MochiSeal {
     const val ASSET_EXPLOIT = "mochi"
     const val ASSET_LAYER = "mochi_magisk"
 
-    const val SHA_EXPLOIT = "e88f47ec9521b842c76618d8b65ae977cb53705e91db1a343fd515bab17b5bf1"
-    const val SHA_LAYER = "c717070c45e76bcb2a9d571e00818ac4c97c90184c3e74ae7e16f16004d142b8"
+    const val SHA_EXPLOIT = "688ef86136e50864f49d9f7fbd6f1dcd0245ba479d581131ff45dc44320672cb"
+    const val SHA_LAYER = "3bc9a893cd0c62c78a4b2b61cf0157a871d71e682c9cc9ffc1449b5e0ea4f200"
 
     // Four key quarters; the real key is KA ^ KB ^ KC ^ KD, big-endian. No
     // complete AES key and no single pair that reconstructs one appears as a
@@ -79,3 +79,4 @@ object MochiSeal {
         return key
     }
 }
+
