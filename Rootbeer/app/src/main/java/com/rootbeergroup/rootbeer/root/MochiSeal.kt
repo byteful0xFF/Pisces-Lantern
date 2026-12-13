@@ -21,7 +21,7 @@ object MochiSeal {
     const val ASSET_EXPLOIT = "mochi"
     const val ASSET_LAYER = "mochi_magisk"
 
-    const val SHA_EXPLOIT = "688ef86136e50864f49d9f7fbd6f1dcd0245ba479d581131ff45dc44320672cb"
+    const val SHA_EXPLOIT = "4cce7595a9dea00081a48b6f8080df8d99f093a0536b5e2d54ea1a1c6f75721a"
     const val SHA_LAYER = "3bc9a893cd0c62c78a4b2b61cf0157a871d71e682c9cc9ffc1449b5e0ea4f200"
 
     // Four key quarters; the real key is KA ^ KB ^ KC ^ KD, big-endian. No
@@ -79,4 +79,5 @@ object MochiSeal {
         return key
     }
 }
+
 
