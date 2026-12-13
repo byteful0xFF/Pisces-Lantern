@@ -24,15 +24,24 @@ object MochiSeal {
     const val SHA_EXPLOIT = "e88f47ec9521b842c76618d8b65ae977cb53705e91db1a343fd515bab17b5bf1"
     const val SHA_LAYER = "c717070c45e76bcb2a9d571e00818ac4c97c90184c3e74ae7e16f16004d142b8"
 
-    // Split key halves; the real key is KA[i] ^ KB[i] big-endian, so no
-    // complete AES key appears as a literal in the dex.
+    // Four key quarters; the real key is KA ^ KB ^ KC ^ KD, big-endian. No
+    // complete AES key and no single pair that reconstructs one appears as a
+    // literal in the dex, so a strings pass cannot recover the key.
     private val KA = intArrayOf(
-        0xb650909a.toInt(), 0xf3d897f4.toInt(), 0x245017ba.toInt(), 0x5e2b9427.toInt(),
-        0x20cab08f.toInt(), 0x68367761.toInt(), 0x1157b9a0.toInt(), 0x6ab0ac07.toInt(),
+        0x689b2b79.toInt(), 0x143082f7.toInt(), 0xa81593e6.toInt(), 0xcb6d822b.toInt(),
+        0x43e4eeca.toInt(), 0x08240bd4.toInt(), 0x7371ce41.toInt(), 0x27c84aec.toInt(),
     )
     private val KB = intArrayOf(
-        0x8282030b.toInt(), 0x8ae09fa4.toInt(), 0x8c14481b.toInt(), 0xdbc22b5d.toInt(),
-        0xa523cf50.toInt(), 0xc3ca111b.toInt(), 0x0fb658b2.toInt(), 0x9a30ed01.toInt(),
+        0xc3d9df35.toInt(), 0xb2f6e111.toInt(), 0x7281693f.toInt(), 0x3f4436b8.toInt(),
+        0x38d32898.toInt(), 0xc7807c8d.toInt(), 0xb3f81d23.toInt(), 0xa42cb759.toInt(),
+    )
+    private val KC = intArrayOf(
+        0x1f6060ab.toInt(), 0xe575c7b4.toInt(), 0xd5fc578c.toInt(), 0x3dc3531d.toInt(),
+        0x4e77dac3.toInt(), 0xdcc327f2.toInt(), 0xe2312daa.toInt(), 0x00ba5034.toInt(),
+    )
+    private val KD = intArrayOf(
+        0x239b68e0.toInt(), 0xc8445114.toInt(), 0xa4be1b15.toInt(), 0xccbc42f8.toInt(),
+        0x80b7b314.toInt(), 0x95e62c50.toInt(), 0x90d1d74f.toInt(), 0x6420c708.toInt(),
     )
 
     fun unseal(sealed: File, out: File, expectedSha256: String) {
@@ -61,7 +70,7 @@ object MochiSeal {
     private fun key(): ByteArray {
         val key = ByteArray(32)
         for (i in KA.indices) {
-            val value = KA[i] xor KB[i]
+            val value = KA[i] xor KB[i] xor KC[i] xor KD[i]
             key[i * 4] = (value ushr 24).toByte()
             key[i * 4 + 1] = (value ushr 16).toByte()
             key[i * 4 + 2] = (value ushr 8).toByte()
