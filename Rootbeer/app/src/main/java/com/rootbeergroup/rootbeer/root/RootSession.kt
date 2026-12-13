@@ -1985,20 +1985,22 @@ class RootSession(
         // fake cred; it usually reports its shell in under a minute.
         private const val KUGEL_WINDOW_MS = 6 * 60_000L
         private const val KUGEL_IDLE_MS = 2 * 60_000L
-        // Mochi frees an order-3 slab per attempt and reports its root shell
-        // as soon as the forged cred lands. On the 4.19 targets the race window
-        // is 56 us while the per-attempt groom and park filter cost 40-90 ms,
-        // which caps throughput near 20/s: an 8-minute watch could only ever
-        // reach ~8.7k of its 20k attempts. The window therefore has to cover
-        // the whole MOCHI_ATTEMPTS budget at the tuned rate (~35/s -> ~19 min).
-        private const val MOCHI_WINDOW_MS = 25 * 60_000L
+        // Mochi frees an order-3 slab per attempt and reports its root shell as
+        // soon as the forged cred lands. Two field runs on 52371960023100150
+        // (8,704 and 33,792 attempts) produced no win, and the long run degraded
+        // as it went: rate 45/s -> 22/s and gr 14 ms -> 45-74 ms, with closer
+        // releases failing in bursts. The payload was designed for ~2-minute
+        // runs, so the budget is deliberately short and the groom is kept at
+        // full size: per-attempt quality matters more than attempt count, and a
+        // reboot between runs is cheaper than a long degraded sweep.
+        private const val MOCHI_WINDOW_MS = 12 * 60_000L
         private const val MOCHI_IDLE_MS = 2 * 60_000L
-        // Groom sockets and cBPF park-filter length dominate the per-attempt
-        // cost. Halving both roughly doubles the attempt rate; the budget is
-        // raised so the bind sweep (4394 steps at the retuned 8 ns step) still
-        // gets several full passes inside the window.
-        private const val MOCHI_ATTEMPTS = 40_000
-        private const val MOCHI_GROOM = 256
+        // Groom 512 is the slab-shaping pool, not just setup cost: shrinking it
+        // to 256 cut setup time but also the chance that the freed socket is
+        // reclaimed into the forged control buffer. The park filter is the
+        // cheap half to trim, so only that is reduced from the default.
+        private const val MOCHI_ATTEMPTS = 8_000
+        private const val MOCHI_GROOM = 512
         private const val MOCHI_FILTER = 1023
         private const val EXPLOIT_ATTEMPTS = 2
         private const val DAEMON_PROBE_ATTEMPTS = 3

@@ -1,5 +1,25 @@
 # ROOTBEER changelog
 
+## v1.3.2 — short runs, full groom (versionCode 33)
+
+The 1.3.1 run proved the rate fix worked and the race still did not land: 33,792
+attempts in 25 minutes at 22/s, zero wins. What the log also showed is that the
+run degraded as it went.
+
+- **Attempt quality collapses over a long sweep.** Rate fell 45/s → 22/s, `gr`
+  climbed 14 ms → 45–74 ms, and closer releases failed in bursts (six in four
+  seconds at 21:32:14). The payload was built for ~2-minute runs; a 25-minute
+  one spends most of its attempts in the degraded regime.
+- **Groom is not just setup cost.** It shapes the slab the freed socket is
+  reclaimed into, so cutting it 512 → 256 bought ~40% setup time and an unknown
+  amount of per-attempt reliability. Only the park filter stays trimmed
+  (`-f 1023`).
+- **Defaults now `-a 8000 -n 512 -f 1023`, window 12 min.** Short run, reboot
+  between runs, instead of one long degraded one.
+- Reboot before every retry; the parked parent still holds the zombie.
+
+Not a verified win. This is the next experiment, stated as one.
+
 ## v1.3.1 — Mochi! the race was starved, not lost (versionCode 32)
 
 The 2.10 run on `52371960023100150` ended at 8,704 of 20,000 attempts when the
