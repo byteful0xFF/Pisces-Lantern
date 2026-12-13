@@ -1212,6 +1212,21 @@ class RootSession(
             }
             return
         }
+        // A failed plant parks the parent on purpose, still holding a zombie
+        // whose stale timer is only erased when that zombie is released. Racing
+        // again in the same boot can drive the erase into live slab, so refuse
+        // instead of silently starting a second copy.
+        val parked = runCatching {
+            adb.shell("pidof mochi 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        if (parked.isNotBlank()) {
+            throw RootFailure(
+                "A Mochi process from an earlier attempt is still alive " +
+                    "(pid ${parked.take(32)}). It is parked deliberately after a failed " +
+                    "plant and must not be raced again in this boot. Reboot the headset, " +
+                    "reconnect ADB, then tap Retry."
+            )
+        }
 
         _state.update { it.copy(progress = "Staging Mochi…") }
         val payload = stagePayload()
@@ -1275,12 +1290,17 @@ class RootSession(
             .lastOrNull { it.startsWith("[+] preflight ok") || it.startsWith("[-]") }
             .orEmpty()
         if (probe.exitCode != 0 || !probeLine.startsWith("[+] preflight ok")) {
+            val raw = probe.output.trim()
+            val loaderHint = if (raw.contains("TLS segment is underaligned")) {
+                " The payload was rejected by the loader before it could start: this APK " +
+                    "carries a stale mochi binary. Install ROOTBEER 1.3.5 or newer."
+            } else {
+                ""
+            }
             throw RootFailure(
                 "Mochi preflight failed: " +
-                    probeLine.ifBlank {
-                        probe.output.trim().take(200).ifBlank { "no output" }
-                    } +
-                    " (exit ${probe.exitCode})"
+                    probeLine.ifBlank { raw.take(200).ifBlank { "no output" } } +
+                    " (exit ${probe.exitCode})." + loaderHint
             )
         }
         log("INFO", probeLine)
