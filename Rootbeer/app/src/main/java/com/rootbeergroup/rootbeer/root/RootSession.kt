@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import com.rootbeergroup.rootbeer.adb.AdbController
 import com.rootbeergroup.rootbeer.adb.AdbState
+import com.rootbeergroup.rootbeer.adb.ShellResult
 import com.rootbeergroup.rootbeer.core.ActivityLog
 import com.rootbeergroup.rootbeer.data.DefaultSuPolicy
 import com.rootbeergroup.rootbeer.data.RootPayload
@@ -126,7 +127,21 @@ class RootSession(
         if (job?.isActive == true) return
         if (adb.state.value !is AdbState.Connected) return
         val probe = probeRoot()
-        if (!probe.rooted) return
+        if (!probe.rooted) {
+            if (probeKugelShell().contains("uid=0")) {
+                log("OK", "Kugel root shell is active for this boot · 127.0.0.1:4444")
+                _state.update {
+                    it.copy(
+                        phase = Phase.DONE,
+                        rooted = true,
+                        progress = "Root active (Kugel)",
+                        detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+                        error = null,
+                    )
+                }
+            }
+            return
+        }
         if (probe.viaDaemon) {
             log("OK", "Root is already active for this boot · uid-0 daemon · ${probe.mode}")
             _state.update {
@@ -287,6 +302,16 @@ class RootSession(
     }
 
     /**
+     * Kugel does not patch adbd or install su; its only root surface is the
+     * loopback shell server. A live answer there means the exploit already
+     * landed this boot and must not run again: its fake cred is pinned inside
+     * a blocked sendmsg and a second race can corrupt live slab.
+     */
+    private suspend fun probeKugelShell(): String = runCatching {
+        adb.shell("printf 'id\\n' | nc -w 3 127.0.0.1 4444 2>/dev/null").output.trim()
+    }.getOrDefault("")
+
+    /**
      * An app upgrade does not re-run the exploit, so an already-rooted boot
      * would never start the shipped supervisor. Push and arm it through the
      * daemon (or Magisk) when the user enters the root flow on such a boot.
@@ -406,11 +431,16 @@ class RootSession(
 
             _state.update { it.copy(progress = "Checking root state…") }
             val preProbe = probeRoot()
-            val alreadyRooted = preProbe.rooted
+            val kugelAlive = probeKugelShell().contains("uid=0")
+            val alreadyRooted = preProbe.rooted || kugelAlive
 
             if (alreadyRooted) {
-                log("OK", "Root is already active for this boot — skipping the exploit")
-                ensureSupervisor()
+                if (kugelAlive && !preProbe.rooted) {
+                    log("OK", "Kugel root shell is already active for this boot — skipping the exploit")
+                } else {
+                    log("OK", "Root is already active for this boot — skipping the exploit")
+                }
+                if (!kugelAlive || preProbe.rooted) ensureSupervisor()
             } else {
                 // The selection comes from Settings, defaulting to the codename
                 // adbd is actually running on. The binary re-checks both the
@@ -433,10 +463,25 @@ class RootSession(
                     when (deviceCodename) {
                         "eureka" -> RootPayload.LANTERN_3
                         "panther" -> RootPayload.LANTERN_3S
+                        "hollywood" -> {
+                            // Quest 2 moved from FuguQuest's DirtyFrag targets to
+                            // the KGSL drawobj chain at build 52242990024200150.
+                            // HorizonOS 2.10 builds from 52371960021400150 ship the
+                            // 4.19.325-cip132 kernel that Mochi targets.
+                            val build = adb.shell(
+                                "getprop ro.build.version.incremental 2>/dev/null"
+                            ).output.trim()
+                            val buildNum = build.toLongOrNull() ?: 0L
+                            when {
+                                buildNum >= MOCHI_Q2_MIN_BUILD -> RootPayload.MOCHI_Q2
+                                buildNum > KUGEL_Q2_SWITCH_BUILD -> RootPayload.KUGEL_Q2
+                                else -> RootPayload.DIRTYFRAG_Q2
+                            }
+                        }
                         else -> throw RootFailure(
                             "No root payload for device '$deviceCodename'. Supported: " +
-                                "Quest 3 (eureka) and Quest 3S (panther). If this headset's " +
-                                "codename is unreadable, pick Lantern-3 or Lantern-3s " +
+                                "Quest 3 (eureka), Quest 3S (panther) and Quest 2 (hollywood). " +
+                                "If this headset's codename is unreadable, pick a payload " +
                                 "manually in Root → Supported root settings."
                         )
                     }
@@ -446,89 +491,35 @@ class RootSession(
                     "Payload: ${target.label} · ${target.device} (${target.codename}) · " +
                         if (requested == RootPayload.AUTO) "auto" else "selected"
                 )
-                // Pre-flight kernel & firmware compatibility check before staging
-                // payload assets so Quest 3 / Quest 3S users on patched or
-                // unverified kernels get an immediate, clear diagnosis instead of
-                // waiting for a raw KERNEL_MISMATCH failure.
-                val kernelRelease = runCatching {
-                    adb.shell("uname -r 2>/dev/null").output.trim()
-                }.getOrDefault("")
-                val osBuild = runCatching {
-                    adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
-                }.getOrDefault("")
-                log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
-                if (osBuild in PATCHED_OS_BUILDS) {
-                    throw RootFailure(
-                        "Unsupported patched firmware on ${target.device} (OS build $osBuild, " +
-                            "kernel ${kernelRelease.ifBlank { "?" }}). Meta patched this HorizonOS build, " +
-                            "so Lantern cannot root it. See the Compatibility card above for details."
+                if (target.isQuest2) {
+                    // Every Quest 2 chain verifies its own root and does not
+                    // produce a Lantern session.log, so they finish the flow
+                    // here instead of falling through to the su probe below.
+                    when {
+                        target.isMochi -> runMochiQuest2()
+                        target.isKugel -> runKugelQuest2()
+                        else -> runDirtyFragQuest2()
+                    }
+                    activity?.record(
+                        "ROOT",
+                        when {
+                            target.isMochi -> "Root active (Mochi)"
+                            target.isKugel -> "Root active (Kugel)"
+                            else -> "Root active (FuguQuest)"
+                        },
+                        when {
+                            target.isMochi ->
+                                "Quest 2 · CVE-2026-98276 UDP race · uid-0 shell 127.0.0.1:4444"
+                            target.isKugel ->
+                                "Quest 2 · KGSL drawobj UAF · uid-0 shell 127.0.0.1:4444"
+                            else ->
+                                "Quest 2 · CVE-2026-43284 DirtyFrag · adbd cred-patched"
+                        },
+                        ok = true,
                     )
+                    return
                 }
-                if (kernelRelease.isNotBlank() && kernelRelease !in SUPPORTED_KERNELS) {
-                    throw RootFailure(
-                        "Kernel not supported on ${target.device} (${target.codename}): detected " +
-                            "'$kernelRelease' (OS build ${osBuild.ifBlank { "?" }}). Supported kernels: " +
-                            "${SUPPORTED_KERNELS.joinToString(" or ")}. Stopped safely to avoid a crash " +
-                            "or reboot — check the Compatibility card above for guidance."
-                    )
-                }
-                _state.update { it.copy(progress = "Staging ${target.label}…") }
-                val payload = stagePayload()
-                val chosen = payload.firstOrNull { it.name == target.asset }
-                    ?: throw RootFailure(
-                        "The APK payload is missing ${target.asset}. Reinstall ROOTBEER " +
-                            "1.25 or newer."
-                    )
-                // Push exactly one timer, always as /data/local/tmp/timer, so a
-                // stale binary from an older install can never be executed.
-                val selected = payload.filter {
-                    it.name != "timer" &&
-                        it.name != RootPayload.LANTERN_3.asset &&
-                        it.name != RootPayload.LANTERN_3S.asset
-                } + chosen
-                for ((index, file) in selected.withIndex()) {
-                    val remoteName = if (file.name == target.asset) "timer" else file.name
-                    log("EXEC", "Push $remoteName (${size(file.length())}) [${index + 1}/${selected.size}]")
-                    adb.push(file, "/data/local/tmp/$remoteName")
-                }
-
-                log("EXEC", "chmod payload")
-                adb.shell(
-                    "chmod 0777 /data/local/tmp 2>/dev/null; " +
-                        "chmod 755 /data/local/tmp/timer /data/local/tmp/submount /data/local/tmp/asuid " +
-                        "/data/local/tmp/fixdir /data/local/tmp/session.sh " +
-                        "/data/local/tmp/singularity_magisk.sh /data/local/tmp/rb_daemon " +
-                        "/data/local/tmp/rb_su /data/local/tmp/guard.sh"
-                )
-                adb.shell(
-                    "chmod 644 /data/local/tmp/librootbeer_su.so " +
-                        "/data/local/tmp/singularity-Magisk.apk"
-                )
-
-                // A failed plant parks the exploit parent on purpose: it holds a
-                // zombie whose stale timer is only erased when that zombie is
-                // released. Launching a second timer in the same boot can drive
-                // that erase into live memory and panic the kernel, so refuse
-                // instead of silently starting another copy.
-                val parked = runCatching {
-                    adb.shell("pidof timer 2>/dev/null").output.trim()
-                }.getOrDefault("")
-                if (parked.isNotBlank()) {
-                    throw RootFailure(
-                        "A timer process from an earlier attempt is still alive " +
-                            "(pid ${parked.take(32)}). It is parked deliberately after a " +
-                            "failed plant and must not be run again in this boot. " +
-                            "Reboot the headset, reconnect ADB, then tap Retry."
-                    )
-                }
-
-                _state.update { it.copy(progress = "Running the exploit…") }
-                if (s.waitForBootSettle) {
-                    waitForSystemSettled()
-                } else {
-                    log("WARN", "Boot settle wait skipped (disabled in Root settings)")
-                }
-                runExploit()
+                runLanternFlow(target)
             }
 
             _state.update { it.copy(progress = "Verifying root and su…") }
@@ -787,6 +778,646 @@ class RootSession(
             "Could not confirm that Android finished starting (no uptime from ADB). " +
                 "Reconnect wireless ADB and tap Retry."
         )
+    }
+
+    /**
+     * The Lantern (CVE-2026-98260) path for Quest 3 (eureka) and Quest 3S
+     * (panther). Pre-flights the kernel/build, stages the single timer payload
+     * and runs the exploit.
+     */
+    private suspend fun runLanternFlow(target: RootPayload) {
+        // Pre-flight kernel & firmware compatibility check before staging
+        // payload assets so Quest 3 / Quest 3S users on patched or
+        // unverified kernels get an immediate, clear diagnosis instead of
+        // waiting for a raw KERNEL_MISMATCH failure.
+        val kernelRelease = runCatching {
+            adb.shell("uname -r 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        val osBuild = runCatching {
+            adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        if (osBuild in PATCHED_OS_BUILDS) {
+            throw RootFailure(
+                "Unsupported patched firmware on ${target.device} (OS build $osBuild, " +
+                    "kernel ${kernelRelease.ifBlank { "?" }}). Meta patched this HorizonOS build, " +
+                    "so Lantern cannot root it. See the Compatibility card above for details."
+            )
+        }
+        if (kernelRelease.isNotBlank() && kernelRelease !in SUPPORTED_KERNELS) {
+            throw RootFailure(
+                "Kernel not supported on ${target.device} (${target.codename}): detected " +
+                    "'$kernelRelease' (OS build ${osBuild.ifBlank { "?" }}). Supported kernels: " +
+                    "${SUPPORTED_KERNELS.joinToString(" or ")}. Stopped safely to avoid a crash " +
+                    "or reboot — check the Compatibility card above for guidance."
+            )
+        }
+        _state.update { it.copy(progress = "Staging ${target.label}…") }
+        val payload = stagePayload()
+        val chosen = payload.firstOrNull { it.name == target.asset }
+            ?: throw RootFailure(
+                "The APK payload is missing ${target.asset}. Reinstall ROOTBEER " +
+                    "1.25 or newer."
+            )
+        // Push exactly one timer, always as /data/local/tmp/timer, so a
+        // stale binary from an older install can never be executed. The Quest 2
+        // chain assets (fuguquest/dfpoison/e2e.dex/targets/kugel_q2) are excluded.
+        val selected = payload.filter {
+            it.name != "timer" &&
+                it.name != RootPayload.LANTERN_3.asset &&
+                it.name != RootPayload.LANTERN_3S.asset &&
+                it.name != RootPayload.DIRTYFRAG_Q2.asset &&
+                it.name != RootPayload.KUGEL_Q2.asset &&
+                it.name != RootPayload.MOCHI_Q2.asset &&
+                it.name != "mochi_magisk" &&
+                it.name != "dfpoison" &&
+                it.name != "e2e.dex" &&
+                !it.name.endsWith(".json")
+        } + chosen
+        for ((index, file) in selected.withIndex()) {
+            val remoteName = if (file.name == target.asset) "timer" else file.name
+            log("EXEC", "Push $remoteName (${size(file.length())}) [${index + 1}/${selected.size}]")
+            adb.push(file, "/data/local/tmp/$remoteName")
+        }
+
+        log("EXEC", "chmod payload")
+        adb.shell(
+            "chmod 0777 /data/local/tmp 2>/dev/null; " +
+                "chmod 755 /data/local/tmp/timer /data/local/tmp/submount /data/local/tmp/asuid " +
+                "/data/local/tmp/fixdir /data/local/tmp/session.sh " +
+                "/data/local/tmp/singularity_magisk.sh /data/local/tmp/rb_daemon " +
+                "/data/local/tmp/rb_su /data/local/tmp/guard.sh"
+        )
+        adb.shell(
+            "chmod 644 /data/local/tmp/librootbeer_su.so " +
+                "/data/local/tmp/singularity-Magisk.apk"
+        )
+
+        // A failed plant parks the exploit parent on purpose: it holds a
+        // zombie whose stale timer is only erased when that zombie is
+        // released. Launching a second timer in the same boot can drive
+        // that erase into live memory and panic the kernel, so refuse
+        // instead of silently starting another copy.
+        val parked = runCatching {
+            adb.shell("pidof timer 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        if (parked.isNotBlank()) {
+            throw RootFailure(
+                "A timer process from an earlier attempt is still alive " +
+                    "(pid ${parked.take(32)}). It is parked deliberately after a " +
+                    "failed plant and must not be run again in this boot. " +
+                    "Reboot the headset, reconnect ADB, then tap Retry."
+            )
+        }
+
+        _state.update { it.copy(progress = "Running the exploit…") }
+        if (settings.state.value.waitForBootSettle) {
+            waitForSystemSettled()
+        } else {
+            log("WARN", "Boot settle wait skipped (disabled in Root settings)")
+        }
+        runExploit()
+    }
+
+    /**
+     * The Quest 2 (hollywood) path. It runs the FuguQuest orchestrator
+     * (CVE-2026-43284 DirtyFrag) on-device in `--local` mode, which selects its
+     * own target JSON by the headset's build number and cred-patches adbd to
+     * uid 0. The orchestrator is a self-contained binary plus its target list,
+     * so it is staged to a private directory and driven over the ADB shell.
+     */
+    private suspend fun runDirtyFragQuest2() {
+        val kernelRelease = runCatching {
+            adb.shell("uname -r 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        val osBuild = runCatching {
+            adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        if (kernelRelease.isNotBlank() && !kernelRelease.startsWith("4.19.")) {
+            throw RootFailure(
+                "Kernel not supported on Quest 2 (hollywood): detected '$kernelRelease' " +
+                    "(OS build ${osBuild.ifBlank { "?" }}). The DirtyFrag chain is verified " +
+                    "only for the 4.19 kernel family. Stopped safely to avoid a crash or reboot."
+            )
+        }
+
+        _state.update { it.copy(progress = "Staging FuguQuest…") }
+        val payload = stagePayload()
+        val required = listOf("fuguquest", "dfpoison", "e2e.dex")
+        required.forEach { name ->
+            if (payload.none { it.name == name }) {
+                throw RootFailure(
+                    "The APK payload is missing $name. Reinstall a ROOTBEER build that " +
+                        "bundles the Quest 2 DirtyFrag payload."
+                )
+            }
+        }
+        val targets = payload.filter { it.parentFile?.name == "targets" && it.name.endsWith(".json") }
+        if (targets.isEmpty()) {
+            throw RootFailure("The APK payload has no FuguQuest target list (assets/payload/targets).")
+        }
+
+        val work = "/data/local/tmp/fuguquest"
+        log("EXEC", "Preparing $work (${targets.size} build targets)")
+        adb.shell("rm -rf $work; mkdir -p $work/targets; chmod 0777 $work $work/targets")
+
+        val toPush = payload.filter {
+            it.name == "fuguquest" || it.name == "dfpoison" || it.name == "e2e.dex" ||
+                it.parentFile?.name == "targets"
+        }
+        for ((index, file) in toPush.withIndex()) {
+            val remoteName = if (file.parentFile?.name == "targets") {
+                "$work/targets/${file.name}"
+            } else {
+                "$work/${file.name}"
+            }
+            log("EXEC", "Push ${file.name} (${size(file.length())}) [${index + 1}/${toPush.size}]")
+            adb.push(file, remoteName)
+        }
+        adb.shell(
+            "chmod 755 $work/fuguquest $work/dfpoison; " +
+                "chmod 644 $work/e2e.dex; chmod 644 $work/targets/*.json"
+        )
+
+        // The orchestrator drives the whole chain itself in --local mode; it
+        // reads ro.build.version.incremental to pick the target and cred-patches
+        // adbd, so a NEW adb shell is uid 0. Run it detached and stream the log.
+        val logPath = "/data/local/tmp/fuguquest.log"
+        adb.shell(
+            "rm -f $logPath; " +
+                "cd $work && setsid sh -c './fuguquest --local -t auto --adb-root' " +
+                ">$logPath 2>&1 < /dev/null & sleep 2; echo started:\$!"
+        )
+        log("INFO", "FuguQuest running (--local --adb-root); watching $logPath")
+
+        var seen = 0
+        var lastChangeAt = System.currentTimeMillis()
+        val launchAt = System.currentTimeMillis()
+        val deadline = launchAt + DIRTYFRAG_WINDOW_MS
+        while (System.currentTimeMillis() < deadline) {
+            delay(2_500)
+            val now = System.currentTimeMillis()
+            val text = runCatching {
+                adb.shell("cat $logPath 2>/dev/null").output
+            }.getOrDefault("")
+            if (text.isNotBlank()) {
+                // Count only complete, non-blank lines.  The payload appends
+                // while `cat` reads, so the tail can be cut mid-line; counting
+                // that fragment desyncs `seen` and silently swallows the next
+                // real line (the 1.2.9 run lost attempt 2 and `train=`).
+                val complete = if (text.endsWith("\n")) text
+                    else text.substringBeforeLast('\n', "")
+                val lines = complete.lineSequence().filter { it.isNotBlank() }.toList()
+                if (lines.size > seen) {
+                    lines.drop(seen).forEach { line -> log(dirtyFragTagFor(line), line) }
+                    seen = lines.size
+                    lastChangeAt = now
+                }
+            }
+            if (text.contains("DONE") || text.contains("uid=0")) {
+                log("OK", "FuguQuest reported completion")
+                break
+            }
+            if (now - lastChangeAt > DIRTYFRAG_IDLE_MS && now - launchAt > 30_000L) {
+                log("WARN", "FuguQuest produced no output for ${DIRTYFRAG_IDLE_MS / 1000}s; stopping the watch")
+                break
+            }
+            if (!currentCoroutineContext().isActive) return
+        }
+
+        // A cred-patched adbd only takes effect for NEW shells, so the probe
+        // below opens a fresh transport and asks the (now root) shell for its uid.
+        _state.update { it.copy(progress = "Verifying root…") }
+        runCatching { adb.connect(force = true) }
+        val verify = runCatching {
+            adb.shell("id 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        if (!verify.contains("uid=0")) {
+            val tail = runCatching {
+                adb.shell("tail -n 20 $logPath 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            throw RootFailure(
+                "FuguQuest finished but a new adb shell is not root yet (id: " +
+                    "${verify.ifBlank { "no answer" }}). " +
+                    (if (tail.isNotBlank()) "Last output: ${tail.lineSequence().last()}" else "") +
+                    " The chain may have left the device Permissive with a loaded module; " +
+                    "reboot before retrying."
+            )
+        }
+        log("OK", "Root active (FuguQuest / DirtyFrag)")
+        log("INFO", verify)
+        _state.update {
+            it.copy(
+                rooted = true,
+                progress = "Root active",
+                detail = "uid 0 · FuguQuest (DirtyFrag) · adbd cred-patched",
+            )
+        }
+    }
+
+    /**
+     * Quest 2 on HorizonOS 2.10 (kernel 4.19.325-cip132). Kugel races a KGSL
+     * drawobj free against a blocked sendmsg carrying a forged cred, flips
+     * SELinux permissive and starts a uid-0 shell server on loopback. The
+     * exploit parent must never exit: its cred lives in a socket control
+     * buffer, so it is started detached and left running.
+     */
+    private suspend fun runKugelQuest2() {
+        val kernelRelease = runCatching {
+            adb.shell("uname -r 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        val osBuild = runCatching {
+            adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        if (kernelRelease.isNotBlank() && !kernelRelease.startsWith("4.19.")) {
+            throw RootFailure(
+                "Kernel not supported on Quest 2 (hollywood): detected '$kernelRelease' " +
+                    "(OS build ${osBuild.ifBlank { "?" }}). Kugel is calibrated for the 4.19 " +
+                    "kernel family. Stopped safely to avoid a crash or reboot."
+            )
+        }
+        val buildNum = osBuild.toLongOrNull()
+        if (buildNum != null && buildNum < KUGEL_Q2_MIN_BUILD) {
+            throw RootFailure(
+                "Build $osBuild predates the Kugel target list. Use the FuguQuest payload " +
+                    "for this Quest 2 firmware."
+            )
+        }
+        if (buildNum != null && buildNum > KUGEL_Q2_MAX_BUILD) {
+            throw RootFailure(
+                "Build $osBuild is above the last Kugel target ($KUGEL_Q2_MAX_BUILD). " +
+                    "Kugel is patched on this firmware; no Quest 2 chain covers it."
+            )
+        }
+
+        // Running the race twice in one boot would free a second drawobj while
+        // the first fake cred is still pinned by the parked parent.
+        val existing = probeKugelShell()
+        if (existing.contains("uid=0")) {
+            log("OK", "Kugel root shell already answers; not running the race again")
+            _state.update {
+                it.copy(
+                    rooted = true,
+                    progress = "Root active",
+                    detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+                )
+            }
+            return
+        }
+
+        _state.update { it.copy(progress = "Staging Kugel…") }
+        val payload = stagePayload()
+        val kugel = payload.firstOrNull { it.name == "kugel_q2" }
+            ?: throw RootFailure(
+                "The APK payload is missing kugel_q2. Reinstall a ROOTBEER build that " +
+                    "bundles the Quest 2 Kugel payload."
+            )
+
+        val work = "/data/local/tmp/kugel"
+        log("EXEC", "Preparing $work")
+        adb.shell("rm -rf $work; mkdir -p $work; chmod 0777 $work")
+        log("EXEC", "Push kugel_q2 (${size(kugel.length())})")
+        adb.push(kugel, "$work/kugel_q2")
+        adb.shell("chmod 755 $work/kugel_q2")
+
+        // -b pins the build explicitly so the binary cannot pick a different
+        // target if the property changes mid-run. The exploit parent parks
+        // forever after the race; killing it would free a live fake cred.
+        val logPath = "/data/local/tmp/kugel.log"
+        adb.shell(
+            "rm -f $logPath; " +
+                "cd $work && setsid sh -c './kugel_q2 -b $osBuild' " +
+                ">$logPath 2>&1 < /dev/null & sleep 2; echo started:\$!"
+        )
+        log("INFO", "Kugel running; watching $logPath")
+
+        var seen = 0
+        var lastChangeAt = System.currentTimeMillis()
+        val launchAt = System.currentTimeMillis()
+        val deadline = launchAt + KUGEL_WINDOW_MS
+        var ready = false
+        while (System.currentTimeMillis() < deadline) {
+            delay(2_500)
+            val now = System.currentTimeMillis()
+            val text = runCatching {
+                adb.shell("cat $logPath 2>/dev/null").output
+            }.getOrDefault("")
+            if (text.isNotBlank()) {
+                // Count only complete, non-blank lines.  The payload appends
+                // while `cat` reads, so the tail can be cut mid-line; counting
+                // that fragment desyncs `seen` and silently swallows the next
+                // real line (the 1.2.9 run lost attempt 2 and `train=`).
+                val complete = if (text.endsWith("\n")) text
+                    else text.substringBeforeLast('\n', "")
+                val lines = complete.lineSequence().filter { it.isNotBlank() }.toList()
+                if (lines.size > seen) {
+                    lines.drop(seen).forEach { line -> log(dirtyFragTagFor(line), line) }
+                    seen = lines.size
+                    lastChangeAt = now
+                }
+                if (text.contains("root shell ready") || text.contains("uid=0(root)")) {
+                    ready = true
+                    break
+                }
+            }
+            if (now - lastChangeAt > KUGEL_IDLE_MS && now - launchAt > 30_000L) {
+                log("WARN", "Kugel produced no output for ${KUGEL_IDLE_MS / 1000}s; stopping the watch")
+                break
+            }
+            if (!currentCoroutineContext().isActive) return
+        }
+        if (!ready) {
+            log("WARN", "Kugel did not report its root shell inside the watch window")
+        }
+
+        // The 4444 server is the only stable root surface: kugel does not patch
+        // adbd. Connect over loopback and ask it for id.
+        _state.update { it.copy(progress = "Verifying root…") }
+        var verify = ""
+        for (attempt in 1..3) {
+            verify = runCatching {
+                adb.shell("printf 'id\\n' | nc -w 5 127.0.0.1 4444 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            if (verify.contains("uid=0")) break
+            if (attempt < 3) delay(2_000)
+        }
+        if (!verify.contains("uid=0")) {
+            val tail = runCatching {
+                adb.shell("tail -n 20 $logPath 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            throw RootFailure(
+                "Kugel finished but the root shell did not answer with uid=0 " +
+                    "(got: ${verify.ifBlank { "no answer" }}). " +
+                    (if (tail.isNotBlank()) "Last output: ${tail.lineSequence().last()}" else "") +
+                    " The exploit parent is left running on purpose; reboot before retrying."
+            )
+        }
+        log("OK", "Root active (Kugel / KGSL drawobj UAF)")
+        log("INFO", verify.lineSequence().take(3).joinToString(" | "))
+        _state.update {
+            it.copy(
+                rooted = true,
+                progress = "Root active",
+                detail = "uid 0 · Kugel · root shell 127.0.0.1:4444",
+            )
+        }
+    }
+
+    /**
+     * Quest 2 on HorizonOS 2.10 builds from 52371960021400150. Both
+     * 52371960021400150 and 52371960023100150 ship the same 4.19.325-cip132
+     * kernel image, so the gate is the kernel release, not the build number.
+     * Mochi races a UDP cork free against a parked sendmsg, plants a forged
+     * cred in the freed order-3 slab, then starts a uid-0 shell on loopback
+     * and runs the Mochi su/module layer in the init mount namespace.
+     */
+    private suspend fun runMochiQuest2() {
+        log("EXEC", "Mochi! Quest 2 root race starting…")
+        val kernelRelease = runCatching {
+            adb.shell("uname -r 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        val osBuild = runCatching {
+            adb.shell("getprop ro.build.version.incremental 2>/dev/null").output.trim()
+        }.getOrDefault("")
+        log("INFO", "Device kernel: ${kernelRelease.ifBlank { "?" }} · OS build: ${osBuild.ifBlank { "?" }}")
+        if (!kernelRelease.contains(MOCHI_Q2_KERNEL)) {
+            throw RootFailure(
+                "Kernel not supported on Quest 2 (hollywood): detected " +
+                    "'${kernelRelease.ifBlank { "?" }}' (OS build ${osBuild.ifBlank { "?" }}). " +
+                    "Mochi is calibrated for $MOCHI_Q2_KERNEL only. Stopped safely to " +
+                    "avoid a crash or reboot."
+            )
+        }
+        val buildNum = osBuild.toLongOrNull()
+        if (buildNum != null && buildNum < MOCHI_Q2_MIN_BUILD) {
+            throw RootFailure(
+                "Build $osBuild predates the Mochi targets. Use the Kugel payload for " +
+                    "this Quest 2 firmware."
+            )
+        }
+
+        // A second race in the same boot would free another ctl buffer while
+        // the first forged cred is still pinned by the parked parent.
+        val existing = probeKugelShell()
+        if (existing.contains("uid=0")) {
+            log("OK", "Mochi root shell already answers; not running the race again")
+            _state.update {
+                it.copy(
+                    rooted = true,
+                    progress = "Root active",
+                    detail = "uid 0 · Mochi · root shell 127.0.0.1:4444",
+                )
+            }
+            return
+        }
+
+        _state.update { it.copy(progress = "Staging Mochi…") }
+        val payload = stagePayload()
+        val sealedExploit = payload.firstOrNull { it.name == MochiSeal.ASSET_EXPLOIT }
+            ?: throw RootFailure(
+                "The APK payload is missing mochi. Reinstall a ROOTBEER build that " +
+                    "bundles the Quest 2 Mochi payload."
+            )
+        val sealedLayer = payload.firstOrNull { it.name == MochiSeal.ASSET_LAYER }
+            ?: throw RootFailure(
+                "The APK payload is missing mochi_magisk. Reinstall a ROOTBEER build " +
+                    "that bundles the Quest 2 su/module layer."
+            )
+
+        // Both binaries are AES-GCM blobs in the APK. Decrypt into app-private
+        // storage, verify the digest, push, then remove the plaintext copy so
+        // nothing executable is left on the sdcard side.
+        val staging = sealedExploit.parentFile ?: context.filesDir
+        val exploit = File(staging, "mochi.bin")
+        val layer = File(staging, "mochi_magisk.bin")
+        log("INFO", "Unsealing Mochi payload")
+        try {
+            MochiSeal.unseal(sealedExploit, exploit, MochiSeal.SHA_EXPLOIT)
+            MochiSeal.unseal(sealedLayer, layer, MochiSeal.SHA_LAYER)
+        } catch (e: Exception) {
+            exploit.delete()
+            layer.delete()
+            throw RootFailure("Could not open the sealed Mochi payload: ${e.message}")
+        }
+
+        val work = "/data/local/tmp/mochi"
+        log("EXEC", "Preparing $work")
+        adb.shell("rm -rf $work; mkdir -p $work; chmod 0777 $work")
+        log("EXEC", "Push mochi (${size(exploit.length())})")
+        adb.push(exploit, "$work/mochi")
+        log("EXEC", "Push mochi_magisk (${size(layer.length())})")
+        adb.push(layer, "$work/mochi_magisk")
+        adb.shell("chmod 755 $work/mochi $work/mochi_magisk")
+        exploit.delete()
+        layer.delete()
+
+        // -b pins the build after the kernel gate above. The exploit parent
+        // parks forever holding the fake cred; the -c child runs the su and
+        // module layer in the init mount namespace as uid 0.
+        val buildArg = if (buildNum != null) "-b $osBuild " else ""
+        val tuning = "-a $MOCHI_ATTEMPTS -n $MOCHI_GROOM -f $MOCHI_FILTER "
+        log("INFO", "Mochi tuning: $tuning")
+
+        // -p runs every deterministic check (build gate, optmem_max, the
+        // cBPF park filter, the fd budget) in well under a second.  A
+        // failure here is a specific message instead of eight minutes of
+        // watching a log that can never reach a win.  It must use the same
+        // groom and filter sizes as the race: the fd budget and the park
+        // filter are sized from them, so a default-size preflight would
+        // validate a configuration the race never runs.
+        val probe = runCatching {
+            adb.shell("cd $work && ./mochi ${buildArg}${tuning}-p 2>&1", timeoutMs = 20_000L)
+        }.getOrElse { ShellResult("", -1) }
+        val probeLine = probe.output.lineSequence()
+            .map { it.trim() }
+            .lastOrNull { it.startsWith("[+] preflight ok") || it.startsWith("[-]") }
+            .orEmpty()
+        if (probe.exitCode != 0 || !probeLine.startsWith("[+] preflight ok")) {
+            throw RootFailure(
+                "Mochi preflight failed: " +
+                    probeLine.ifBlank {
+                        probe.output.trim().take(200).ifBlank { "no output" }
+                    } +
+                    " (exit ${probe.exitCode})"
+            )
+        }
+        log("INFO", probeLine)
+
+        // The exploit parent parks forever holding the fake cred; the -c child
+        // runs the su and module layer in the init mount namespace as uid 0.
+        val logPath = "/data/local/tmp/mochi.log"
+        val suLog = "/data/local/tmp/mochi_magisk.log"
+        adb.shell(
+            "rm -f $logPath $suLog; cd $work && setsid sh -c " +
+                "'./mochi ${buildArg}${tuning}-c \"$work/mochi_magisk --post-root >> $suLog 2>&1\"' " +
+                ">$logPath 2>&1 < /dev/null & sleep 2; echo started:\$!"
+        )
+        log("INFO", "Mochi running; watching $logPath")
+
+        var seen = 0
+        var lastChangeAt = System.currentTimeMillis()
+        val launchAt = System.currentTimeMillis()
+        val deadline = launchAt + MOCHI_WINDOW_MS
+        var ready = false
+        while (System.currentTimeMillis() < deadline) {
+            delay(2_000)
+            val now = System.currentTimeMillis()
+            val text = runCatching {
+                adb.shell("cat $logPath 2>/dev/null").output
+            }.getOrDefault("")
+            if (text.isNotBlank()) {
+                // Count only complete, non-blank lines.  The payload appends
+                // while `cat` reads, so the tail can be cut mid-line; counting
+                // that fragment desyncs `seen` and silently swallows the next
+                // real line (the 1.2.9 run lost attempt 2 and `train=`).
+                val complete = if (text.endsWith("\n")) text
+                    else text.substringBeforeLast('\n', "")
+                val lines = complete.lineSequence().filter { it.isNotBlank() }.toList()
+                if (lines.size > seen) {
+                    lines.drop(seen).forEach { line -> log(dirtyFragTagFor(line), line) }
+                    seen = lines.size
+                    lastChangeAt = now
+                }
+                if (text.contains("root shell on 127.0.0.1:4444") ||
+                    text.contains("uid=0(root)")
+                ) {
+                    ready = true
+                    break
+                }
+            }
+            if (now - lastChangeAt > MOCHI_IDLE_MS && now - launchAt > 30_000L) {
+                log("WARN", "Mochi produced no output for ${MOCHI_IDLE_MS / 1000}s; stopping the watch")
+                // A stalled race is not holding a forged cred, it is parked in
+                // a syscall.  Leaving it costs the next run an fd budget and a
+                // reboot; kill it so a retry is safe.
+                if (!text.contains("Q2ROOT WIN") && !text.contains("uid=0")) {
+                    val pid = runCatching {
+                        adb.shell("pidof mochi 2>/dev/null").output.trim()
+                    }.getOrDefault("")
+                    if (pid.isNotBlank()) {
+                        runCatching { adb.shell("kill -9 $pid 2>/dev/null") }
+                        log("WARN", "Mochi stalled; killed pid $pid")
+                    }
+                }
+                break
+            }
+            if (!currentCoroutineContext().isActive) return
+        }
+        if (!ready) {
+            log("WARN", "Mochi did not report its root shell inside the watch window")
+        }
+
+        _state.update { it.copy(progress = "Verifying root…") }
+        var verify = ""
+        for (attempt in 1..3) {
+            verify = runCatching {
+                adb.shell("printf 'id\\n' | nc -w 5 127.0.0.1 4444 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            if (verify.contains("uid=0")) break
+            if (attempt < 3) delay(2_000)
+        }
+        if (!verify.contains("uid=0")) {
+            val tail = runCatching {
+                adb.shell("tail -n 20 $logPath 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            throw RootFailure(
+                "Mochi finished but the root shell did not answer with uid=0 " +
+                    "(got: ${verify.ifBlank { "no answer" }}). " +
+                    (if (tail.isNotBlank()) "Last output: ${tail.lineSequence().last()}" else "") +
+                    " The exploit parent is left running on purpose; reboot before retrying."
+            )
+        }
+        log("OK", "Root active (Mochi / CVE-2026-98276 UDP race)")
+        log("INFO", verify.lineSequence().take(3).joinToString(" | "))
+
+        // The su daemon is started by --post-root and published at
+        // /dev/mochi_su; /system/bin/su appears once the overlay is mounted.
+        var suOut = ""
+        var suOk = false
+        for (attempt in 1..3) {
+            suOut = runCatching {
+                adb.shell("printf 'su -c id\\n' | nc -w 8 127.0.0.1 4444 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            if (suOut.contains("uid=0")) {
+                suOk = true
+                break
+            }
+            if (attempt < 3) delay(2_500)
+        }
+        if (suOk) {
+            log("OK", "/system/bin/su answers uid=0; module overlay is active")
+        } else {
+            val tail = runCatching {
+                adb.shell("tail -n 20 $suLog 2>/dev/null").output.trim()
+            }.getOrDefault("")
+            log(
+                "WARN",
+                "Root is up but su did not answer (${suOut.ifBlank { "no answer" }}). " +
+                    (if (tail.isNotBlank()) "Layer tail: ${tail.lineSequence().last()}" else "")
+            )
+        }
+
+        _state.update {
+            it.copy(
+                rooted = true,
+                progress = "Root active",
+                detail = "uid 0 · Mochi · root shell 127.0.0.1:4444" +
+                    if (suOk) " · su active" else "",
+            )
+        }
+    }
+
+    private fun dirtyFragTagFor(line: String): String {
+        val lower = line.lowercase(Locale.US)
+        return when {
+            lower.contains("error") || lower.contains("failed") || lower.contains("panic") ||
+                lower.contains("fatal") -> "ERR"
+            lower.contains("warn") || lower.contains("residue") -> "WARN"
+            lower.contains("done") || lower.contains("uid=0") || lower.contains("root") -> "OK"
+            else -> "INFO"
+        }
     }
 
     /**
@@ -1175,6 +1806,18 @@ class RootSession(
             log("INFO", "Extracting ${names.size} payload files from the APK…")
             for (name in names) {
                 val out = File(dir, "$name.tmp")
+                if (name == "targets") {
+                    // The FuguQuest target list is a directory of JSON files.
+                    val targetDir = File(dir, "targets")
+                    targetDir.mkdirs()
+                    context.assets.list("payload/targets")?.forEach { entry ->
+                        val target = File(targetDir, entry)
+                        context.assets.open("payload/targets/$entry").use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    continue
+                }
                 context.assets.open("payload/$name").use { input ->
                     if (PayloadText.isScript(name)) {
                         val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -1191,7 +1834,11 @@ class RootSession(
             }
             stampFile.writeText(stamp)
         }
-        return names.map { File(dir, it) }.filter { it.isFile }
+        val files = names.map { File(dir, it) }.filter { it.isFile }.toMutableList()
+        // Flatten the target directory so the caller sees assets/payload/targets/*.json
+        // as logical entries, matching the APK layout.
+        File(dir, "targets").listFiles()?.forEach { files += it }
+        return files
     }
 
     private suspend fun detectMagiskPackage(): String? {
@@ -1321,13 +1968,38 @@ class RootSession(
         const val POLICY_ALLOW = 2
         const val POLICY_RESTRICT = 3
 
-        private const val FLOW_TIMEOUT_MS = 15 * 60_000L
+        // The Quest 2 Mochi race needs a long attempt budget (see
+        // MOCHI_WINDOW_MS), so the outer cap has to clear it with headroom.
+        private const val FLOW_TIMEOUT_MS = 30 * 60_000L
         private const val AFTER_REBOOT_POLLS = 48
         private const val AFTER_REBOOT_DELAY_MS = 4_000L
         // The window is a hard ceiling, not a deadline: a payload that keeps
         // printing is allowed to finish. Silence is handled by EXPLOIT_IDLE_MS.
         private const val EXPLOIT_WINDOW_MS = 9 * 60_000L
         private const val EXPLOIT_IDLE_MS = 3 * 60_000L
+        // The FuguQuest orchestrator runs the whole DirtyFrag chain on-device;
+        // it is quicker than the Lantern tracefs loop but can restart services.
+        private const val DIRTYFRAG_WINDOW_MS = 8 * 60_000L
+        private const val DIRTYFRAG_IDLE_MS = 2 * 60_000L
+        // Kugel races a KGSL drawobj free and then parks forever holding the
+        // fake cred; it usually reports its shell in under a minute.
+        private const val KUGEL_WINDOW_MS = 6 * 60_000L
+        private const val KUGEL_IDLE_MS = 2 * 60_000L
+        // Mochi frees an order-3 slab per attempt and reports its root shell
+        // as soon as the forged cred lands. On the 4.19 targets the race window
+        // is 56 us while the per-attempt groom and park filter cost 40-90 ms,
+        // which caps throughput near 20/s: an 8-minute watch could only ever
+        // reach ~8.7k of its 20k attempts. The window therefore has to cover
+        // the whole MOCHI_ATTEMPTS budget at the tuned rate (~35/s -> ~19 min).
+        private const val MOCHI_WINDOW_MS = 25 * 60_000L
+        private const val MOCHI_IDLE_MS = 2 * 60_000L
+        // Groom sockets and cBPF park-filter length dominate the per-attempt
+        // cost. Halving both roughly doubles the attempt rate; the budget is
+        // raised so the bind sweep (4394 steps at the retuned 8 ns step) still
+        // gets several full passes inside the window.
+        private const val MOCHI_ATTEMPTS = 40_000
+        private const val MOCHI_GROOM = 256
+        private const val MOCHI_FILTER = 1023
         private const val EXPLOIT_ATTEMPTS = 2
         private const val DAEMON_PROBE_ATTEMPTS = 3
         private const val WARMUP_ATTEMPTS = 2
@@ -1350,6 +2022,22 @@ class RootSession(
             "53145330034700520", // Quest 3 Dec 2026 patched build
             "4183210022500610",  // Quest 3S Dec 2026 patched build
         )
+
+        // Quest 2 build cutovers. Kugel's target table starts at
+        // 51831760062400150 and its last public target is 52371960014100150;
+        // FuguQuest's newest target is 52242990024200150, so anything above
+        // that (including HorizonOS 2.9's 52322490019800150) uses Kugel.
+        const val KUGEL_Q2_MIN_BUILD = 51831760062400150L
+        const val KUGEL_Q2_SWITCH_BUILD = 52242990024200150L
+        const val KUGEL_Q2_MAX_BUILD = 52371960014100150L
+
+        // Mochi targets the 4.19.325-cip132 kernel shipped by HorizonOS 2.10
+        // builds 52371960021400150 and 52371960023100150. Both build numbers
+        // carry the same kernel image (banner and build-id differ only), so
+        // the kernel release is the real gate and any newer build with the
+        // same image still works.
+        const val MOCHI_Q2_MIN_BUILD = 52371960021400150L
+        const val MOCHI_Q2_KERNEL = "4.19.325-cip132-st16-g78e749c3966f"
 
         private val PRE_PLANT_FAILURES = listOf(
             "event id discovery failed",

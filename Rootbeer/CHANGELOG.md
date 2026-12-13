@@ -1,5 +1,159 @@
 # ROOTBEER changelog
 
+## v1.3.1 — Mochi! the race was starved, not lost (versionCode 32)
+
+The 2.10 run on `52371960023100150` ended at 8,704 of 20,000 attempts when the
+8-minute watch window expired. The race itself was healthy — tracefs leak,
+`kbase`, `commit_creds`/`init_cred`/`tasklet` all resolved, `ctl=-1 cerr=104`
+on the designed reclaim path, and `rel` inside the 56 µs train almost every
+attempt. The loss was throughput:
+
+- **Per-attempt setup owned the budget.** `gr=40,000–90,000µs` — the 512-socket
+  groom, the 2047-insn park filter and the control-buffer setup cost 40–90 ms
+  against a 56 µs window, capping the loop at 18–20/s. 20,000 attempts at that
+  rate is ~17.7 minutes; the window was 8.
+- **Groom and filter halved** (`-n 256 -f 1023`) for roughly double the rate.
+- **Attempt budget raised** to `-a 40000`, several full passes of the retuned
+  8 ns bind sweep.
+- **Preflight now runs with the same sizes** as the race, so the fd budget and
+  park filter are validated against what actually executes.
+- **Watch window 8 → 25 min, flow timeout 15 → 30 min.** The old pair could
+  never accommodate the budget it was configured with.
+- **Tuning is logged** (`Mochi tuning: -a 40000 -n 256 -f 1023`) so a run can be
+  compared against the parameters it used.
+
+Kernel note: 98276 is still live on this build — `sock_get_timestamp` updates
+`sk_flags` with a plain `ldr`/`orr`/`str` and takes no socket lock; the 5.10 fix
+(`net: lock the socket in sock_gettstamp()`) never reached 4.19.
+
+## v1.3.0 — bind sweep aimed from the live race (versionCode 31, unreleased)
+
+The 1.2.9 hardware log proved the sweep could not win at any attempt:
+
+- Standalone calibration read `bind=6770ns ts=1927ns`, but the race measured
+  `bt=23958–39687ns` and `tt=8541–10416ns`. The fresh socket takes the
+  empty-queue ioctl path and the uncontended bind, so `base = bind − ts` put
+  the ioctl ~5 µs after the bind and every bind store landed ~15–30 µs
+  *after* the ioctl had returned. Zero possible wins, regardless of attempts.
+- The 8 µs span was also three times too narrow: it covered only the
+  startup transient, not the 20–40 µs bind duration.
+- **Sweep re-aimed from live data.** After attempts 1–9 the base becomes
+  `bt_min − tt_min/2` and the span `(bt_max − bt_min) + tt_min`, clamped to
+  12–60 µs. The store sits at the end of `bind`, so the ioctl starts about
+  one bind-minus-half-ioctl later; that is the offset the sweep walks.
+  Attempt 0 is excluded from the minima (it races itself).
+- **Two sends can no longer park the loop.** `SO_SNDTIMEO` 20 ms on the tx
+  socket and on the ctl sender. The 1.2.9 run went silent at attempt 8 for
+  120 s and left a thread blocked in the kernel; a missed burst or closer
+  release now costs one timeout, not the run.
+- **Cost is visible.** Attempt lines add `se=` (burst errno), `gr=` (groom
+  setup, µs) and `cw=` (closer release wait, µs). The 1.2.9 run's `rate=0/s`
+  says the loop was already ~2 s/attempt before it hung; these two fields
+  say which side owned the time.
+- **Watcher no longer loses lines.** It counted a `cat` fragment as a whole
+  line, so `seen` desynced and swallowed attempt 2 and the `train=` line.
+  It now counts complete non-blank lines only.
+- **Stalled runs are killed.** A 120 s silence with no win kills the payload
+  instead of leaving it for the next boot.
+- **Updater refuses a channel below the installed build.** With every
+  published `versionCode` under the install, the old fallback picked `1.35`
+  by version string and downloaded 89 MB before a downgrade refusal.
+
+## v1.2.9 — bind window measured clean (versionCode 30, tags 1.2 / 1.2.9)
+
+- **Bind calibration no longer comes from attempt 0.** The first run
+  measured `ts=32083ns` inside the race against a `6354–8072ns` steady
+  state, so `bind - ts/2` aimed the sweep at the losing half of the cycle:
+  the bind started after the ioctl for the first 1576 attempts, and the
+  estimated store window sat near attempt 3100.
+  - Both syscalls are now measured standalone before the loop: 16 fresh
+    sockets, minimum of each. No attempt races itself.
+  - The sweep span is four ioctl durations instead of `bind+ioctl`
+    (55 µs), so the ~20 ns window is not spread across 55 µs of mostly
+    dead offsets. It starts with the bind store landing just after the
+    ioctl's RMW and walks earlier.
+  - The `start` line now prints the calibrated bind values; the misleading
+    `center=`/`delay=` fields are gone.
+- **Reclaim errno is logged.** `cerr=` on attempt lines. `ctl=-1` with
+  `EPIPE`/`ECONNRESET` is the designed path (send blocks holding the
+  20479-byte control buffer, peer shutdown releases it); any other errno
+  means the page was never held.
+- Version bumped to `1.2.9` / `30`; the 1.1 asset was `1.2.8` / `29`. Published on
+  both feeds: `SonaCreator216/Rootbeer-Mochi` tag `1.2` and
+  `SonaCreator216/Rootbeer-Updates` tag `1.2.9`.
+
+## v1.2.8 — separate Rootbeer and Mochi OTA channels (versionCode 29, tag 1.2.8)
+
+- **OTA channels split by device line**
+  - Quest 2 (`hollywood`) now checks `SonaCreator216/Rootbeer-Mochi`.
+  - Quest 3 / 3S (`eureka`, `panther`) now checks `SonaCreator216/Rootbeer-Updates`.
+  - The update card names the active channel, so the two feeds can no longer
+    offer each other's builds.
+- **Release version comes from the release notes**
+  - `Updater` reads the declared `versionName` / `versionCode` from a release
+    body (`App versionName: 1.35 (versionCode: 25)`), so a tag such as Mochi
+    `1.0` that ships a `1.2.7` APK no longer reports the build as ahead.
+  - Releases whose declared versionCode is below the installed build are
+    skipped as install candidates; the channel's highest version still wins
+    when it is installable.
+- **Private identifiers removed from the APK**
+  - Compiled URLs and labels now point at the public OTA repositories instead
+    of the personal `mlsplays` handle. No email address, API key, local path,
+    or keystore material is packaged.
+- **Mochi race re-timed (same exploit, less waiting)**
+  - The datagram train per attempt went from 8 to 32 packets. At 8 the RX
+    train ended near 35us while the closer kept sweeping to 120us, so most of
+    every sweep could not win: the close landed after the last packet.
+  - The close sweep is now sized from the measured train on attempt 0
+    (`train=...ns sweep=...ns`) instead of a fixed 0..120us window; `-P`
+    still pins a manual period.
+  - The 2 ms post-burst root poll is down to a 150 us tail spin plus one
+    late check after teardown. That poll was roughly half the cost of an
+    attempt and the win lands inline at the end of `sendmmsg` anyway.
+  - Attempt lines now carry `rate=<n>/s` so a slow device or a bad groom is
+    visible in the log instead of guessed at.
+  - The bind side got the same treatment: attempt 0 measures `bind()` and
+    `SIOCGSTAMPNS`, then the bind-delay sweep is centered on the gap between
+    them (`bind auto: bind=... ts=... center=... span=...`). The old fixed
+    0..8us bind sweep never reached the flag store at the tail of the bind
+    syscall.
+  - Bind and close phases now use independent counters. They previously
+    shared `i`, so `i % 4096` and `i % period` locked together and most
+    (bind, close) pairs were never tried. Close phases use a golden-ratio
+    permutation for even coverage.
+  - `-t 1` / `-t 2` are accepted but ignored: `SO_TIMESTAMPNS` takes
+    `lock_sock`, which `inet_bind` already holds across `get_port`, so only
+    the lock-free `SIOCGSTAMPNS` ioctl can race the bind.
+  - Attempt lines also carry `bt=`, `tt=` and `rel=` (close position relative
+    to the measured train) for tuning from data instead of guesses.
+  - Payload build now strips (`-s`) before sealing, matching the shipped
+    artifact size; `tools/seal_mochi.py` re-seals both binaries from
+    `MochiSeal.kt`'s own key halves and rewrites the digest constants.
+- **Mochi preflight in the app**
+  - `RootSession` runs `mochi -p` after the push. The build gate,
+    `optmem_max`, the cBPF park filter and the fd budget are checked in under
+    a second, and a failure throws the exact reason instead of watching the
+    log for eight minutes.
+
+## v1.2.7 — Quest 2 Mochi payload bundled (versionCode 28, tag 1.2.7)
+
+- **Quest 2 Mochi chain (`RootPayload.MOCHI_Q2`, `MochiSeal`, `RootSession.runMochiQuest2`)**
+  - Adds the CVE-2026-98276 UDP race for HorizonOS 2.10 builds `52371960021400150`
+    and `52371960023100150`, which share the `4.19.325-cip132-st16-g78e749c3966f`
+    kernel image.
+  - Auto payload selection on `hollywood` picks Mochi at build `52371960021400150`
+    and above, Kugel below it, and FuguQuest beneath Kugel's first target.
+  - Mochi leaves a uid-0 shell on `127.0.0.1:4444` and runs its su/module layer
+    (`mochi_magisk --post-root`) in the init mount namespace, so `/system/bin/su`
+    and module overlays come up with the root shell.
+  - Both Mochi binaries ship AES-256-GCM sealed under `assets/payload/mochi` and
+    `assets/payload/mochi_magisk`; `MochiSeal` decrypts them into app-private
+    storage, verifies the SHA-256 digest, pushes, then deletes the plaintext copy.
+  - `KernelCompatibility` now recognises the Mochi kernel and refuses a
+    `52371960021400150`+ build whose kernel release does not match.
+  - Kernel compatibility unit tests updated for both Mochi builds and the
+    kernel-mismatch rejection.
+
 ## v1.2.6 — Frida Server Doctor, Live System Monitor & 1-Tap Quick Actions (versionCode 27, tag 1.2.6)
 
 - **Frida Server Doctor (`FridaDoctor`, `FridaDoctorScreen`)**
