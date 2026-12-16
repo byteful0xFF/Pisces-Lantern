@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
                     if (app.updater.install() == Updater.InstallResult.NEEDS_PERMISSION) {
                         scope.launch {
                             snackbarHostState.showSnackbar(
-                                "Allow Rootbeer to install apps, then tap Install again"
+                                "Allow Pisces Superuser to install apps, then tap Install again"
                             )
                         }
                     }

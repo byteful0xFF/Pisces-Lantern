@@ -9,7 +9,7 @@ import java.io.File
  * What the device actually allows, not what the app wishes were true.
  *
  * `available` is only set when `su -c id -u` really returns 0, or when the
- * uid-0 Rootbeer daemon answers. A `su` file that exists but cannot run, or a
+ * uid-0 Pisces Superuser daemon answers. A `su` file that exists but cannot run, or a
  * daemon that refuses the request, is reported as unavailable with the reason
  * attached.
  */
@@ -67,10 +67,10 @@ object RootOps {
             return@withContext RootStatus(
                 available = true,
                 uid = "0",
-                implementation = "Rootbeer uid-0 daemon",
+                implementation = "Pisces Superuser uid-0 daemon",
                 suPaths = paths,
                 selinuxEnforcing = enforcing,
-                detail = "The uid-0 Rootbeer daemon answered; Magisk su is unavailable " +
+                detail = "The uid-0 Pisces Superuser daemon answered; Magisk su is unavailable " +
                     "on this boot. Root commands run through ${DAEMON}.",
                 checkedAt = System.currentTimeMillis(),
                 viaDaemon = true,

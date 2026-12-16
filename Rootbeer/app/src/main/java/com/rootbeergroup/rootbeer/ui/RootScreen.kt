@@ -126,13 +126,13 @@ fun RootScreen(
     fun copyLogs() {
         val text = rootState.logs.joinToString("\n") { "${it.time} [${it.tag}] ${it.message}" }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Rootbeer log", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Pisces Superuser log", text))
         scope.launch { snackbarHostState.showSnackbar("Log copied") }
     }
 
     fun copyCompatibilityInfo() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Rootbeer compatibility", compatibility.copyableSummary()))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Pisces Superuser compatibility", compatibility.copyableSummary()))
         scope.launch { snackbarHostState.showSnackbar("Device & kernel info copied") }
     }
 
@@ -288,7 +288,7 @@ fun RootScreen(
         }
 
         Text(
-            text = "Rootbeer Group · runtime-only root · no system partition is written",
+            text = "Pisces Superuser · runtime-only root · no system partition is written",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -740,7 +740,7 @@ private fun AdbCard(
 
         Text(
             text = "Headset: Settings → Developer → Wireless debugging → Pair device with pairing code. " +
-                "Rootbeer finds the pairing port automatically. If mDNS is unavailable, set the host/port in Settings " +
+                "Pisces Superuser finds the pairing port automatically. If mDNS is unavailable, set the host/port in Settings " +
                 "and use `adb tcpip 5555` as a fallback (host ${settings.adbHost}, port ${settings.adbPort}).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -934,7 +934,7 @@ private fun CompatibilityGuideDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Why does ROOTBEER check your kernel?",
+                    text = "Why does Pisces Superuser check your kernel?",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )

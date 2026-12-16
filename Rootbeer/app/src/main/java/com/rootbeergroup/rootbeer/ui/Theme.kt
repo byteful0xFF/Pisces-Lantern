@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.rootbeergroup.rootbeer.data.Accent
 import com.rootbeergroup.rootbeer.data.ThemeMode
 
-// ROOTBEER v1.20 brand palette. Exposed so screens can use the exact values
+// Pisces Superuser v1.20 brand palette. Exposed so screens can use the exact values
 // without copying hex strings around.
 val BeerGreen = Color(0xFF27C45A)
 val BeerGreenDim = Color(0xFF1B8F41)

@@ -203,7 +203,7 @@ object ModRules {
         add(
             CompatibilityItem(
                 "Dependencies (not verifiable)",
-                "ROOTBEER cannot read another app's runtime dependencies without executing " +
+                "Pisces Superuser cannot read another app's runtime dependencies without executing " +
                     "it. Shared libraries and services are checked by Android at install time.",
                 Severity.WARN,
             )

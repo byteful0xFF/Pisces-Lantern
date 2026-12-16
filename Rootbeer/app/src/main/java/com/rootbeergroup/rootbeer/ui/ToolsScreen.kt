@@ -494,7 +494,7 @@ private fun StoragePage(app: RootbeerApp, snapshot: DeviceSnapshot?) {
             }
         }
         BeerCard {
-            CardHeader("ROOTBEER", "Data this app owns")
+            CardHeader("Pisces Superuser", "Data this app owns")
             KeyValueRow("Files + cache", DeviceInfo.formatBytes(appBytes))
         }
         BeerCard {
@@ -519,7 +519,7 @@ private fun BackupPage(app: RootbeerApp, snackbarHostState: SnackbarHostState) {
         BeerCard {
             CardHeader(
                 "Local backups",
-                "APKs copied into ROOTBEER's private storage.",
+                "APKs copied into Pisces Superuser's private storage.",
                 icon = Icons.Rounded.Archive,
             )
             if (backups.isEmpty()) {
@@ -779,7 +779,7 @@ private fun UpdatePage(
             }
             NoteBanner(
                 "Android only installs an APK signed with the same key as the installed " +
-                    "ROOTBEER. The release tag and asset come from GitHub; the app refuses " +
+                    "Pisces Superuser. The release tag and asset come from GitHub; the app refuses " +
                     "an APK with a different package name or signing certificate.",
                 NoteTone.INFO,
             )

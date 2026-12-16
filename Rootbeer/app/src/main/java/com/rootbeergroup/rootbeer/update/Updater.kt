@@ -203,7 +203,7 @@ class Updater(
                     throw IOException(
                         "V${available.version} has a lower versionCode (${check.incomingCode}) " +
                             "than this installed build (${check.installedCode}). Refusing to " +
-                            "downgrade in place; uninstall Rootbeer first if you really want " +
+                            "downgrade in place; uninstall Pisces Superuser first if you really want " +
                             "that older build."
                     )
                 }
@@ -234,7 +234,7 @@ class Updater(
 
     /**
      * Hands a downloaded APK to the package installer. When Android has not
-     * granted "install unknown apps" for Rootbeer yet, the relevant settings
+     * granted "install unknown apps" for Pisces Superuser yet, the relevant settings
      * page is opened and the caller can retry.
      */
     fun install(): InstallResult {
@@ -260,7 +260,7 @@ class Updater(
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                clipData = ClipData.newRawUri("Rootbeer update", uri)
+                clipData = ClipData.newRawUri("Pisces Superuser update", uri)
             }
             context.startActivity(intent)
             InstallResult.STARTED

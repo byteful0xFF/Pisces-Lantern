@@ -24,7 +24,7 @@ data class CompatibilityReport(
     val isSupported: Boolean get() = status == CompatibilityStatus.SUPPORTED
 
     fun copyableSummary(): String = buildString {
-        appendLine("ROOTBEER Compatibility Info")
+        appendLine("Pisces Superuser Compatibility Info")
         appendLine("Device: $deviceDisplay (${device.ifBlank { "unknown" }})")
         appendLine("Kernel: ${kernel.ifBlank { "unknown" }}")
         appendLine("OS Build: ${osBuild.ifBlank { "unknown" }}")
@@ -70,7 +70,7 @@ object KernelCompatibility {
                 summary = "Lantern only supports Meta Quest 3 (eureka) and Meta Quest 3S (panther). " +
                     "This device reports '$cleanDevice', so rooting is unavailable here.",
                 guidance = listOf(
-                    "Use ROOTBEER Lantern on a Meta Quest 3 or Quest 3S running HorizonOS 2.10.",
+                    "Use Pisces Superuser Lantern on a Meta Quest 3 or Quest 3S running HorizonOS 2.10.",
                     "Other app tools (Device Info, Log Viewer, Package Inspector, and Live System Monitor) still work normally.",
                 ),
             )
@@ -88,7 +88,7 @@ object KernelCompatibility {
                     "Lantern refuses to run on patched builds so your headset stays safe.",
                 guidance = listOf(
                     "Factory resetting will not downgrade HorizonOS firmware once updated.",
-                    "Tap 'Check app updates' below to stay on the latest ROOTBEER release if new support is added later.",
+                    "Tap 'Check app updates' below to stay on the latest Pisces Superuser release if new support is added later.",
                     "Tap 'Copy device info' if you want to share your build details when asking for help.",
                 ),
             )
@@ -103,7 +103,7 @@ object KernelCompatibility {
                 osBuild = cleanBuild,
                 headline = "Kernel version unreadable",
                 summary = "Could not read this headset's kernel release locally. Connect Wireless ADB " +
-                    "so ROOTBEER can verify your kernel before running.",
+                    "so Pisces Superuser can verify your kernel before running.",
                 guidance = listOf(
                     "Pair and connect Wireless ADB below, then try checking status again.",
                     "Supported kernels: $supportedList.",
@@ -120,12 +120,12 @@ object KernelCompatibility {
                 osBuild = cleanBuild,
                 headline = "Kernel not supported yet",
                 summary = "Your $display is running kernel '$cleanKernel', while Lantern is verified only for " +
-                    "$supportedList. ROOTBEER blocks unverified kernels to prevent crashes or reboots.",
+                    "$supportedList. Pisces Superuser blocks unverified kernels to prevent crashes or reboots.",
                 guidance = listOf(
                     "Your headset likely received a newer or different HorizonOS update than HorizonOS 2.10.",
                     "Do not factory-reset trying to downgrade — Meta Quest firmware cannot be rolled back.",
-                    "Tap 'Check app updates' to make sure you have the newest ROOTBEER release.",
-                    "Tap 'Copy device info' to share your exact kernel & OS build with the Rootbeer community.",
+                    "Tap 'Check app updates' to make sure you have the newest Pisces Superuser release.",
+                    "Tap 'Copy device info' to share your exact kernel & OS build with the Pisces Superuser community.",
                 ),
             )
         }

@@ -149,7 +149,7 @@ class RootSession(
                     phase = Phase.DONE,
                     rooted = true,
                     progress = "Root active (daemon)",
-                    detail = "uid 0 Â· Rootbeer daemon (Magisk unavailable)",
+                    detail = "uid 0 Â· Pisces Superuser daemon (Magisk unavailable)",
                     error = null,
                 )
             }
@@ -410,7 +410,7 @@ class RootSession(
         _state.value = UiState(phase = Phase.ROOTING)
         try {
             val s = settings.state.value
-            log("INFO", "Rootbeer engine ${appVersion()} â€” CVE-2026-98260")
+            log("INFO", "Pisces Superuser engine ${appVersion()} â€” CVE-2026-98260")
             log("INFO", "Target: ${Build.MODEL} (${Build.DEVICE}) Â· API ${Build.VERSION.SDK_INT}")
 
             var adbState = adb.state.value
@@ -584,14 +584,14 @@ class RootSession(
                 log(
                     "WARN",
                     "Magisk is unavailable on this device; root commands run through the " +
-                        "Rootbeer uid-0 daemon (/data/local/tmp/rb_su)."
+                        "Pisces Superuser uid-0 daemon (/data/local/tmp/rb_su)."
                 )
                 log("OK", "uid-0 daemon answered Â· SELinux ${probe.mode}")
                 _state.update {
                     it.copy(
                         rooted = true,
                         progress = "Root active (daemon)",
-                        detail = "uid 0 Â· Rootbeer daemon (Magisk unavailable)",
+                        detail = "uid 0 Â· Pisces Superuser daemon (Magisk unavailable)",
                     )
                 }
             } else {
@@ -680,7 +680,7 @@ class RootSession(
                             "magiskd='${after.magiskd.ifBlank { "none" }}', " +
                             "su uid='${after.suUid.ifBlank { "none" }}', " +
                             "daemon='${after.daemonUid.ifBlank { "none" }}'. " +
-                            "Reopen Rootbeer; if the daemon is gone, reconnect ADB and tap Retry."
+                            "Reopen Pisces Superuser; if the daemon is gone, reconnect ADB and tap Retry."
                     )
                 }
                 if (after.viaDaemon) {
@@ -692,7 +692,7 @@ class RootSession(
                     _state.update {
                         it.copy(
                             rooted = true,
-                            detail = "uid 0 Â· Rootbeer daemon (after soft reboot)",
+                            detail = "uid 0 Â· Pisces Superuser daemon (after soft reboot)",
                         )
                     }
                 } else {
@@ -816,7 +816,7 @@ class RootSession(
         val payload = stagePayload()
         val chosen = payload.firstOrNull { it.name == target.asset }
             ?: throw RootFailure(
-                "The APK payload is missing ${target.asset}. Reinstall ROOTBEER " +
+                "The APK payload is missing ${target.asset}. Reinstall Pisces Superuser " +
                     "1.25 or newer."
             )
         // Push exactly one timer, always as /data/local/tmp/timer, so a
@@ -908,7 +908,7 @@ class RootSession(
         required.forEach { name ->
             if (payload.none { it.name == name }) {
                 throw RootFailure(
-                    "The APK payload is missing $name. Reinstall a ROOTBEER build that " +
+                    "The APK payload is missing $name. Reinstall a Pisces Superuser build that " +
                         "bundles the Quest 2 DirtyFrag payload."
                 )
             }
@@ -1071,7 +1071,7 @@ class RootSession(
         val payload = stagePayload()
         val kugel = payload.firstOrNull { it.name == "kugel_q2" }
             ?: throw RootFailure(
-                "The APK payload is missing kugel_q2. Reinstall a ROOTBEER build that " +
+                "The APK payload is missing kugel_q2. Reinstall a Pisces Superuser build that " +
                     "bundles the Quest 2 Kugel payload."
             )
 
@@ -1232,12 +1232,12 @@ class RootSession(
         val payload = stagePayload()
         val sealedExploit = payload.firstOrNull { it.name == MochiSeal.ASSET_EXPLOIT }
             ?: throw RootFailure(
-                "The APK payload is missing mochi. Reinstall a ROOTBEER build that " +
+                "The APK payload is missing mochi. Reinstall a Pisces Superuser build that " +
                     "bundles the Quest 2 Mochi payload."
             )
         val sealedLayer = payload.firstOrNull { it.name == MochiSeal.ASSET_LAYER }
             ?: throw RootFailure(
-                "The APK payload is missing mochi_magisk. Reinstall a ROOTBEER build " +
+                "The APK payload is missing mochi_magisk. Reinstall a Pisces Superuser build " +
                     "that bundles the Quest 2 su/module layer."
             )
 
@@ -1293,7 +1293,7 @@ class RootSession(
             val raw = probe.output.trim()
             val loaderHint = if (raw.contains("TLS segment is underaligned")) {
                 " The payload was rejected by the loader before it could start: this APK " +
-                    "carries a stale mochi binary. Install ROOTBEER 1.3.5 or newer."
+                    "carries a stale mochi binary. Install Pisces Superuser 1.3.5 or newer."
             } else {
                 ""
             }
@@ -1883,7 +1883,7 @@ class RootSession(
 
         val body = buildString {
             appendLine("#!/system/bin/sh")
-            appendLine("# staged by Rootbeer: open Magisk after zygote comes back")
+            appendLine("# staged by Pisces Superuser: open Magisk after zygote comes back")
             // A zygote restart makes system_server reboot the Android framework.
             // On Quest that takes 1-3 minutes before windows can be placed, so
             // keep launching until Magisk actually owns the focused activity.
@@ -1918,7 +1918,7 @@ class RootSession(
     private fun connectHint(state: AdbState): String = when (state) {
         AdbState.NeedsPairing ->
             "Pair this app with Wireless debugging first: open Settings â†’ Developer â†’ Wireless " +
-                "debugging â†’ Pair device with pairing code, then enter the code in Rootbeer."
+                "debugging â†’ Pair device with pairing code, then enter the code in Pisces Superuser."
         AdbState.Unauthorized ->
             "adbd rejected this app's key. Pair again, or accept the debugging prompt in the headset."
         AdbState.Connecting -> "Still connecting to wireless ADB."

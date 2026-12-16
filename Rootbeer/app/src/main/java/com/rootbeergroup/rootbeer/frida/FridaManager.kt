@@ -62,7 +62,7 @@ object FridaCaps {
 /**
  * Frida support is deliberately a thin, explicit wrapper around ADB.
  *
- * ROOTBEER never downloads a Frida build itself and never injects into a
+ * Pisces Superuser never downloads a Frida build itself and never injects into a
  * process. The user supplies a binary from Frida's official releases; the app
  * verifies what it can, copies it to /data/local/tmp only after confirmation,
  * and can always stop and remove it.
@@ -74,7 +74,7 @@ object FridaCaps {
  *
  * frida-server needs uid 0 and CAP_SYS_PTRACE. Which root backend keeps that
  * capability is firmware-dependent: on the Quest 3 used for this work both the
- * Rootbeer daemon and a Magisk-launched server reported bit 19, but the app
+ * Pisces Superuser daemon and a Magisk-launched server reported bit 19, but the app
  * probes CapEff instead of assuming either. The daemon is preferred when it
  * qualifies because it never opens Magisk's unrenderable VR approval prompt.
  */
@@ -317,7 +317,7 @@ class FridaManager(
             log.record("FRIDA", "Could not start frida-server", "no root backend", ok = false)
             return FridaLaunch(
                 ok = false,
-                detail = "Neither Magisk su nor the Rootbeer daemon answers. Root the " +
+                detail = "Neither Magisk su nor the Pisces Superuser daemon answers. Root the " +
                     "headset first; a server started as the adb shell cannot attach to apps.",
             )
         }

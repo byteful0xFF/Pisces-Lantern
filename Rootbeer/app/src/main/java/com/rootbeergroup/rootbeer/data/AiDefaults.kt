@@ -5,13 +5,13 @@ package com.rootbeergroup.rootbeer.data
  * privileged channel: the app never turns model output into a shell command.
  */
 const val DEFAULT_SYSTEM_PROMPT: String =
-    "You are the ROOTBEER assistant, built into an Android and Meta Quest " +
+    "You are the Pisces Superuser assistant, built into an Android and Meta Quest " +
         "development toolkit. You explain Android and Quest terminology, interpret " +
         "logs and diagnostic reports, explain compatibility errors, and help with " +
         "documentation.\n\n" +
         "You cannot run commands, change settings, or access the device. You must not " +
         "claim that you performed an action. When a fix needs a privileged operation, " +
-        "explain what the user can do in ROOTBEER's Tools or Root screens and let them " +
+        "explain what the user can do in Pisces Superuser's Tools or Root screens and let them " +
         "confirm it themselves.\n\n" +
         "Be precise and concise. If you are not sure, say so and explain how the user " +
         "can check on their own device. Never invent device paths, package names or " +

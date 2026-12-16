@@ -233,7 +233,7 @@ class MagiskDoctor(
             ),
             HealthCheck(
                 id = "daemon",
-                title = "Rootbeer uid-0 daemon",
+                title = "Pisces Superuser uid-0 daemon",
                 value = if (daemonUid == "0") "active (uid 0)" else "offline",
                 detail = if (daemonUid == "0") "Hot-spare daemon answers /data/local/tmp/rb_su."
                 else "Daemon is not answering; run the root flow first.",

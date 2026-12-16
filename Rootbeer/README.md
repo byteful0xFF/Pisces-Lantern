@@ -1,4 +1,4 @@
-# ROOTBEER v1.2.4
+# Pisces Superuser v1.2.4
 
 ROOTBEER is an Android and Meta Quest toolkit: root management, reversible CPU
 control, authorised Frida debugging, package and mod management, diagnostics,

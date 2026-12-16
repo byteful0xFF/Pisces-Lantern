@@ -98,7 +98,7 @@ fun DeveloperScreen(
         BeerCard {
             CardHeader(
                 title = "Developer Hub",
-                subtitle = "How ROOTBEER works, what it validates, and where to report issues.",
+                subtitle = "How Pisces Superuser works, what it validates, and where to report issues.",
                 icon = Icons.Rounded.DeveloperMode,
             )
             Row(
@@ -229,7 +229,7 @@ private fun DocsTab() {
         )
         DocLine(
             "Mod metadata",
-            "Optional assets/rootbeer/mod.json with a developer string. ROOTBEER shows it " +
+            "Optional assets/rootbeer/mod.json with a developer string. Pisces Superuser shows it " +
                 "verbatim and never derives credits from the signer.",
         )
         DocLine(
@@ -274,7 +274,7 @@ private fun ValidatorTab(
     BeerCard {
         CardHeader(
             "Package metadata validator",
-            "Pick an APK. Android parses it; ROOTBEER reports what it actually contains.",
+            "Pick an APK. Android parses it; Pisces Superuser reports what it actually contains.",
             icon = Icons.AutoMirrored.Rounded.FactCheck,
         )
         OutlinedButton(onClick = onPick, enabled = !importing) {
@@ -356,7 +356,7 @@ private fun ValidatorTab(
                     }
                 }
                 NoteBanner(
-                    "ROOTBEER cannot execute or sandbox-test a package here. Behavioural review " +
+                    "Pisces Superuser cannot execute or sandbox-test a package here. Behavioural review " +
                         "still needs an isolated test device.",
                     NoteTone.INFO,
                 )
@@ -380,7 +380,7 @@ private fun CommunityTab(
         appendLine()
         appendLine()
         appendLine("---")
-        appendLine("ROOTBEER ${device?.let { "on ${it.manufacturer} ${it.model}" } ?: ""}")
+        appendLine("Pisces Superuser ${device?.let { "on ${it.manufacturer} ${it.model}" } ?: ""}")
         device?.let {
             appendLine("Android ${it.androidRelease} (API ${it.sdkInt}) · build ${it.buildId}")
             appendLine("device=${it.device} · abi=${it.abis.joinToString(",")}")
@@ -476,7 +476,7 @@ private fun CommunityTab(
                 "own. Such submissions are rejected.")
         }
         Text(
-            "Submissions are reviewed manually. ROOTBEER never downloads or runs a submitted " +
+            "Submissions are reviewed manually. Pisces Superuser never downloads or runs a submitted " +
                 "package automatically.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -494,7 +494,7 @@ private fun CommunityTab(
                 KeyValueRow(formatEpoch(event.at), event.title)
             }
             NoteBanner(
-                "ROOTBEER does not poll GitHub for issue status. Open the thread to see " +
+                "Pisces Superuser does not poll GitHub for issue status. Open the thread to see " +
                     "whether it was triaged, fixed or closed.",
                 NoteTone.INFO,
             )

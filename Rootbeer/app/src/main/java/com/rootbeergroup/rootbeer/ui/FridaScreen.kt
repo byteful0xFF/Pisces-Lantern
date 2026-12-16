@@ -112,7 +112,7 @@ fun FridaScreen(
         BeerCard {
             CardHeader(
                 title = "Frida server",
-                subtitle = "Authorized debugging only. ROOTBEER does not download or inject anything.",
+                subtitle = "Authorized debugging only. Pisces Superuser does not download or inject anything.",
                 icon = Icons.Rounded.BugReport,
                 trailing = {
                     if (loading) CircularProgressIndicator(
@@ -271,7 +271,7 @@ fun FridaScreen(
                 )
                 NoteBanner(
                     "Compare this digest with the SHA-256 published for the release you " +
-                        "downloaded. If you paste it above, ROOTBEER refuses to install a " +
+                        "downloaded. If you paste it above, Pisces Superuser refuses to install a " +
                         "mismatch. The copy is written to /data/local/tmp and its digest is " +
                         "checked again on the device.",
                     NoteTone.INFO,
@@ -318,7 +318,7 @@ fun FridaScreen(
                 NoteBanner(
                     "“[log] access blocked:” lines come from a patched frida-server hiding " +
                         "su/Magisk/Frida paths from target apps — this is normal root-hiding " +
-                        "output, not a Rootbeer error.",
+                        "output, not a Pisces Superuser error.",
                     NoteTone.INFO,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -368,7 +368,7 @@ fun FridaScreen(
             CapabilityNote("Bypass anti-tamper or hide Frida from an app", false)
             NoteBanner(
                 "Use Frida only on applications and devices you own or are authorized to " +
-                    "test. ROOTBEER provides no injection, stealth or protection-bypass " +
+                    "test. Pisces Superuser provides no injection, stealth or protection-bypass " +
                     "features, and it never downloads a binary on your behalf.",
                 NoteTone.WARN,
             )

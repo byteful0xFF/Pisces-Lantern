@@ -346,7 +346,7 @@ fun SettingsScreen(
 
         SectionCard(
             title = "Updates",
-            subtitle = "Rootbeer checks GitHub on launch. This button checks again now.",
+            subtitle = "Pisces Superuser checks GitHub on launch. This button checks again now.",
         ) {
             UpdateStatus(
                 state = updateState,
@@ -360,7 +360,7 @@ fun SettingsScreen(
 
         SectionCard(
             title = "About",
-            subtitle = "Rootbeer · com.rootbeergroup.rootbeer · V$currentVersion",
+            subtitle = "Pisces Superuser · com.rootbeergroup.rootbeer · V$currentVersion",
         ) {
             Text(
                 text = "CVE-2026-98260 · Quest 3 / Quest 3S · HorizonOS 2.10",

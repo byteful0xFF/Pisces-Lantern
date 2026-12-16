@@ -16,7 +16,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Builds the report a user can hand to ROOTBEER staff.
+ * Builds the report a user can hand to Pisces Superuser staff.
  *
  * Everything here is read from the device at call time.  It intentionally omits
  * the AI key and any other credential; the only AI fact included is whether a
@@ -43,7 +43,7 @@ object DiagnosticReport {
             val root = device?.root
             file.writeText(
                 buildString {
-                    appendLine("ROOTBEER diagnostic report")
+                    appendLine("Pisces Superuser diagnostic report")
                     appendLine("generated: ${Date()}")
                     appendLine("app: $version (${context.packageName})")
                     appendLine()
@@ -129,8 +129,8 @@ object DiagnosticReport {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "ROOTBEER diagnostic report")
-                clipData = ClipData.newRawUri("ROOTBEER diagnostic report", uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Pisces Superuser diagnostic report")
+                clipData = ClipData.newRawUri("Pisces Superuser diagnostic report", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(intent, "Share diagnostic report")

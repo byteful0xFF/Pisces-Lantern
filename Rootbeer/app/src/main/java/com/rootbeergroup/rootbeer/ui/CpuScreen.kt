@@ -106,7 +106,7 @@ fun CpuScreen(
                 },
             )
             NoteBanner(
-                text = "ROOTBEER only writes scaling_governor, scaling_min_freq and " +
+                text = "Pisces Superuser only writes scaling_governor, scaling_min_freq and " +
                     "scaling_max_freq inside the policies this kernel exposes. Thermal " +
                     "throttling, cooling devices and hardware safeguards are never changed. " +
                     "Every write is read back, and a reboot restores the kernel defaults.",
@@ -321,7 +321,7 @@ fun CpuScreen(
                         )
                         Text(
                             "A higher minimum or a performance governor raises power draw and " +
-                                "heat. The kernel still throttles the SoC; ROOTBEER does not " +
+                                "heat. The kernel still throttles the SoC; Pisces Superuser does not " +
                                 "touch thermal limits. Apply only on a device you own.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

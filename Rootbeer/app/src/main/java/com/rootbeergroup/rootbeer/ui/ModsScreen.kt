@@ -168,7 +168,7 @@ fun ModsScreen(
                 Text("Install a package…")
             }
             Text(
-                text = "Android's installer always shows its own confirmation. ROOTBEER never " +
+                text = "Android's installer always shows its own confirmation. Pisces Superuser never " +
                     "installs anything silently and never runs a package automatically.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -346,7 +346,7 @@ fun ModsScreen(
                 BeerCard {
                     CardHeader(
                         title = "Installation history",
-                        subtitle = "Actions ROOTBEER performed or handed to the installer.",
+                        subtitle = "Actions Pisces Superuser performed or handed to the installer.",
                         icon = Icons.Rounded.History,
                     )
                     val events = activity.filter { it.category == "MODS" }

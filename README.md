@@ -1,5 +1,5 @@
 
-# Lantern Root
+# Pisces Superuser (Lantern Root)
 
 Quest 3 / Quest 3S exploit based on **CVE-2026-98260**. Developed by the Rootbeer group.
 

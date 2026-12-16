@@ -214,7 +214,7 @@ fun UpdateStatus(
                         modifier = Modifier.size(17.dp),
                     )
                     Text(
-                        text = "V${state.version} installed. Reopen Rootbeer if it did not restart automatically.",
+                        text = "V${state.version} installed. Reopen Pisces Superuser if it did not restart automatically.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

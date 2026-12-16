@@ -97,7 +97,7 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ROOTBEER",
+                        text = "PISCES SUPERUSER",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
@@ -370,7 +370,7 @@ fun HomeScreen(
                 BeerCard {
                     CardHeader(
                         title = "Update",
-                        subtitle = "A newer ROOTBEER release is ready.",
+                        subtitle = "A newer Pisces Superuser release is ready.",
                         icon = Icons.Rounded.SystemUpdate,
                     )
                     UpdateStatus(

@@ -156,7 +156,7 @@ fun RootHubScreen(
             CapabilityRow("Change CPU governor", available)
             if (!available) {
                 NoteBanner(
-                    text = "Every operation above needs root. Without it ROOTBEER stays " +
+                    text = "Every operation above needs root. Without it Pisces Superuser stays " +
                         "read-only: it still shows device information, packages, logs of its " +
                         "own process, and diagnostics, but it will not pretend a privileged " +
                         "action succeeded.",

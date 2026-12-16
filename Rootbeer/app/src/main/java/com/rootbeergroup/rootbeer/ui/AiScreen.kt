@@ -683,7 +683,7 @@ fun AiScreen(
                         )
                         Text(
                             text = "Rooty explains logs, diagnostic reports, Android and Quest " +
-                                "terminology, and ROOTBEER's own features. The model cannot run " +
+                                "terminology, and Pisces Superuser's own features. The model cannot run " +
                                 "commands or change this device; the separate Rooty actions, " +
                                 "typed or spoken, only open app screens and start the same root " +
                                 "flow you can tap.",
@@ -1082,7 +1082,7 @@ private fun AiConfigScreen(
             )
             CapabilityNote("Explain Android and Quest terminology", true)
             CapabilityNote("Interpret logs and diagnostic reports", true)
-            CapabilityNote("Explain ROOTBEER features and settings", true)
+            CapabilityNote("Explain Pisces Superuser features and settings", true)
             CapabilityNote("Help write documentation", true)
             CapabilityNote("Recognise the 25 Rooty app actions", true)
             CapabilityNote("Run shell commands or let the model change settings", false)

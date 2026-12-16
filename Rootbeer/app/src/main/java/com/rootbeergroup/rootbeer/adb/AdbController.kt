@@ -270,7 +270,7 @@ class AdbController(context: Context, private val settings: SettingsStore) {
 
     /**
      * Collects the ports advertised for an mDNS ADB service. The address is
-     * intentionally ignored: Rootbeer runs on the headset itself, so adbd is
+     * intentionally ignored: Pisces Superuser runs on the headset itself, so adbd is
      * always reachable over loopback. Using the LAN address risks connecting
      * to a different Android device that advertises the same service.
      */
@@ -343,7 +343,7 @@ class AdbController(context: Context, private val settings: SettingsStore) {
         withContext(Dispatchers.IO) {
             val m = activeManager()
             Log.d(TAG, "shell: $command")
-            val marker = "__ROOTBEER_DONE__"
+            val marker = "__Pisces Superuser_DONE__"
             val openTimeoutMs = minOf(timeoutMs, 15_000L).coerceAtLeast(5_000L)
             val stream = withTimeout(openTimeoutMs) {
                 runInterruptible(Dispatchers.IO) {
@@ -425,7 +425,7 @@ class AdbController(context: Context, private val settings: SettingsStore) {
         size: Long,
         timeoutMs: Long,
     ) {
-        val marker = "__ROOTBEER_PUSH_DONE__"
+        val marker = "__Pisces Superuser_PUSH_DONE__"
         val stream = m.openStream("shell:head -c $size > ${shQuote(remotePath)}; echo $marker rc=\$?")
         val watchdog = Thread({
             try {
@@ -513,7 +513,7 @@ class AdbController(context: Context, private val settings: SettingsStore) {
 
     private suspend fun probeShellUid(m: RootbeerAdbManager): Int {
         val started = android.os.SystemClock.elapsedRealtime()
-        val marker = "__ROOTBEER_UID__"
+        val marker = "__Pisces Superuser_UID__"
         return try {
             Log.i(TAG, "probe: opening shell:id")
             val stream = withTimeout(15_000) {

@@ -57,7 +57,7 @@ internal class RootInstaller(private val adb: AdbController) {
                 "rm -f $RC_FILE $LOG_FILE; " +
                     "setsid sh -c '$inner > $LOG_FILE 2>&1; " +
                     "echo \$? > $RC_FILE; rm -f $STAGED' " +
-                    "< /dev/null > /dev/null 2>&1 & echo ROOTBEER_INSTALL_STARTED"
+                    "< /dev/null > /dev/null 2>&1 & echo Pisces Superuser_INSTALL_STARTED"
             )
             pollInstall()
         } catch (e: Exception) {

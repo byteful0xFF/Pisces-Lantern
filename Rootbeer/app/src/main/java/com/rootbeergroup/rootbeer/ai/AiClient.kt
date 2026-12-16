@@ -95,7 +95,7 @@ object AiClient {
             readTimeout = 45_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("X-Title", "ROOTBEER")
+            setRequestProperty("X-Title", "Pisces Superuser")
             if (!apiKey.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
             }
@@ -180,7 +180,7 @@ object AiClient {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", if (stream) "text/event-stream" else "application/json")
             setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("X-Title", "ROOTBEER")
+            setRequestProperty("X-Title", "Pisces Superuser")
             setRequestProperty("HTTP-Referer", "https://github.com/mlsplays/ROOTBEER-Lantern")
             if (!apiKey.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
